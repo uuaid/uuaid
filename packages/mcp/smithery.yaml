@@ -1,0 +1,42 @@
+# Smithery configuration for @uuaid/mcp — https://smithery.ai/docs
+# A local (stdio) MCP server distributed on npm; users run it with their own
+# UUAID keys, so config is supplied at launch rather than hosted.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      uuaidApiKey:
+        type: string
+        title: UUAID API key
+        description: >-
+          Partner API key. Optional — leave blank and call the uuaid_signup tool
+          to mint a free-tier key on first run.
+      uuaidVaultKey:
+        type: string
+        title: Vault key (uvk_...)
+        description: >-
+          Client-side memory encryption key. Required for save/recall memory.
+          Generate with `npx @uuaid/cli vault keygen`.
+      uuaidAgent:
+        type: string
+        title: Default agent UUAID
+        description: >-
+          Default identity (uuaid:foundation:agent:...) so memory tools bind to
+          it automatically. Mint one with the mint_identity tool.
+      uuaidBaseUrl:
+        type: string
+        title: API base URL
+        default: https://api.uuaid.org
+    required: []
+  commandFunction: |
+    (config) => ({
+      command: "npx",
+      args: ["-y", "@uuaid/mcp"],
+      env: {
+        ...(config.uuaidApiKey  ? { UUAID_API_KEY:  config.uuaidApiKey  } : {}),
+        ...(config.uuaidVaultKey? { UUAID_VAULT_KEY: config.uuaidVaultKey } : {}),
+        ...(config.uuaidAgent   ? { UUAID_AGENT:     config.uuaidAgent   } : {}),
+        UUAID_BASE_URL: config.uuaidBaseUrl || "https://api.uuaid.org"
+      }
+    })

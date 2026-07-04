@@ -1,0 +1,52 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.uuaid/mcp",
+  "description": "Give any AI agent a permanent UUAID identity and encrypted, quantum-ready memory that outlives the session.",
+  "version": "0.1.1",
+  "repository": {
+    "url": "https://github.com/uuaid/uuaid",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "@uuaid/mcp",
+      "version": "0.1.1",
+      "runtimeHint": "npx",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        {
+          "name": "UUAID_API_KEY",
+          "description": "UUAID partner API key. Optional at startup — call the uuaid_signup tool to mint a free-tier key.",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "UUAID_VAULT_KEY",
+          "description": "Client-side memory encryption key (uvk_...). Required for the memory tools; generate with `uuaid vault keygen`.",
+          "isRequired": false,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "UUAID_AGENT",
+          "description": "Default agent identity (uuaid:foundation:agent:...) so memory tools bind to it automatically.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string"
+        },
+        {
+          "name": "UUAID_BASE_URL",
+          "description": "API base URL. Defaults to https://api.uuaid.org.",
+          "isRequired": false,
+          "isSecret": false,
+          "format": "string",
+          "default": "https://api.uuaid.org"
+        }
+      ]
+    }
+  ]
+}
