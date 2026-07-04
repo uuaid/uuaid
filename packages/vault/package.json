@@ -1,0 +1,50 @@
+{
+  "name": "@uuaid/vault",
+  "version": "0.1.0",
+  "description": "UUAID Agent Memory Vault envelope \u2014 client-side encryption (AES-256-GCM) with hybrid post-quantum recipient mode (X25519 + ML-KEM-768). Ciphertext-only leaves the client.",
+  "keywords": [
+    "uuaid",
+    "ai-agents",
+    "agent-memory",
+    "encryption",
+    "post-quantum",
+    "ml-kem",
+    "vault"
+  ],
+  "homepage": "https://uuaid.org",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noble/ciphers": "~2.2.0",
+    "@noble/curves": "~2.2.0",
+    "@noble/hashes": "~2.2.0",
+    "@noble/post-quantum": "~0.6.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}

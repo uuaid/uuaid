@@ -1,0 +1,47 @@
+{
+  "name": "@uuaid/sdk",
+  "version": "0.1.0",
+  "description": "Official UUAID SDK \u2014 durable, verifiable identity + certification for AI agents (the SSL/CA for agents).",
+  "keywords": [
+    "uuaid",
+    "ai-agents",
+    "identity",
+    "verifiable-credentials",
+    "agent-identity",
+    "certification"
+  ],
+  "homepage": "https://uuaid.org",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@uuaid/core": "^0.1.0",
+    "@uuaid/vault": "^0.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "name": "@uuaid/mcp",
+  "version": "0.1.0",
+  "description": "UUAID MCP server \u2014 give any AI agent a permanent identity and encrypted, quantum-ready memory that outlives the session. Mint a UUAID, save/recall memories, embed live trust badges.",
+  "keywords": [
+    "uuaid",
+    "mcp",
+    "modelcontextprotocol",
+    "ai-agents",
+    "agent-identity",
+    "agent-memory",
+    "post-quantum"
+  ],
+  "homepage": "https://uuaid.org",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "uuaid-mcp": "./dist/server.js"
+  },
+  "main": "./dist/server.js",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsx src/server.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@uuaid/sdk": "^0.1.0",
+    "@uuaid/vault": "^0.1.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsup": "^8.3.5",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.2"
+  }
+}
