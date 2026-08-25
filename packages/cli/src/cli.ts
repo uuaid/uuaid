@@ -311,12 +311,16 @@ async function main() {
           die(`cannot pin the registry key (${pinError}). Retry when online, or run with --offline for a STRUCTURE-ONLY check that does not authenticate the issuer.`);
         }
       }
-      const r = verifyBadge(env, { trustedIssuerKeys, allowUnpinnedIssuer: has("offline") });
-      if (has("offline")) console.log("! structure-only check: --offline skips issuer pinning, so this does NOT prove the registry issued the badge\n");
+      const offline = has("offline");
+      const r = verifyBadge(env, { trustedIssuerKeys, allowUnpinnedIssuer: offline });
+      if (offline) console.log("! structure-only check: --offline skips issuer pinning, so this does NOT prove the registry issued the badge\n");
       // "!" = advisory (does not clear the verdict); "✗" = a real failure.
       for (const c of r.checks) console.log(`${c.pass ? "✓" : c.severity === "warn" ? "!" : "✗"} ${c.id} — ${c.detail}`);
       console.log("");
-      console.log(`verdict:      ${r.ok ? "VERIFIED" : "FAILED"}`);
+      // `--offline` must never print VERIFIED and must never exit 0. The advisory
+      // banner above is prose a script does not read; `uuaid verify-badge x.svg
+      // --offline && deploy` would otherwise go green on a self-minted badge.
+      console.log(`verdict:      ${offline ? "STRUCTURE-ONLY (issuer NOT authenticated)" : r.ok ? "VERIFIED" : "FAILED"}`);
       console.log(`level:        ${r.level}${trustedIssuerKeys ? " (issuer pinned)" : " (issuer UNPINNED — not a trust decision)"}`);
       console.log(`quantum-safe: ${r.pqProtected ? "yes (ML-DSA-65 hybrid)" : "no (classical only)"}`);
       console.log(`fresh:        ${r.fresh ? "yes" : "no — re-verify live status with --live"}`);
@@ -324,7 +328,7 @@ async function main() {
       if (r.payload?.subject.displayName || r.payload?.subject.controller) {
         console.log(`name:         ${r.payload.subject.displayName ?? r.payload.subject.controller}${r.nameVerified ? " (verified by the registry)" : " — SELF-ASSERTED, not verified by the registry"}`);
       }
-      process.exit(r.ok ? 0 : 1);
+      process.exit(!offline && r.ok ? 0 : 1);
     }
     case "sign-media": {
       const file = args[1];

@@ -1,6 +1,6 @@
 {
   "name": "@uuaid/sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Official UUAID SDK \u2014 durable, verifiable identity + certification for AI agents (the SSL/CA for agents).",
   "keywords": [
     "uuaid",

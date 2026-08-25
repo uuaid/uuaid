@@ -1,6 +1,6 @@
 {
   "name": "@uuaid/provenance",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "IAASO-0004 media provenance \u2014 sign/embed/verify UUAID provenance manifests in PNG/JPEG, and verify PKCS#7-signed PDFs (incl. hybrid post-quantum seals).",
   "type": "module",
   "main": "./dist/index.js",

@@ -229,7 +229,13 @@ export interface VerifyBadgeOptions {
 
 export interface BadgeVerifyResult {
   ok: boolean;
-  /** `L0-selfsigned`: structurally valid but the issuer is NOT a pinned root — treat as untrusted. */
+  /**
+   * `L0-wellformed`: parses and self-consistent, issuer deliberately not checked
+   * (`allowUnpinnedIssuer`). `L0-selfsigned`: the issuer was checked and is NOT a
+   * pinned root — a forgery reaches exactly here. `L1-trusted`: pinned.
+   * `L1-signed` is retained for wire compatibility and is no longer produced: an
+   * unpinned badge never earned an L1 label.
+   */
   level: "invalid" | "L0-wellformed" | "L0-selfsigned" | "L1-signed" | "L1-trusted";
   fresh: boolean;
   /** True when a valid ML-DSA-65 (post-quantum) signature is present. */
@@ -247,8 +253,11 @@ export interface BadgeVerifyResult {
 
 function isTrusted(sig: { keyId: string; publicKey: string }, trusted: Record<string, string> | string[]): boolean {
   if (Array.isArray(trusted)) return trusted.map((k) => k.toLowerCase()).includes(sig.publicKey.toLowerCase());
-  const want = trusted[sig.keyId];
-  return !!want && want.toLowerCase() === sig.publicKey.toLowerCase();
+  // Own-property lookup only: the key set is parsed JSON, so a badge naming its
+  // key `constructor` or `__proto__` would otherwise reach Object.prototype and
+  // throw on `.toLowerCase()` — a 500 in a verifier is a bad way to fail.
+  const want = Object.prototype.hasOwnProperty.call(trusted, sig.keyId) ? trusted[sig.keyId] : undefined;
+  return typeof want === "string" && want.toLowerCase() === sig.publicKey.toLowerCase();
 }
 
 /** Verify a badge offline: structure, tamper-binding, issuer signature, freshness. */
@@ -270,10 +279,32 @@ export function verifyBadge(env: VerifiableBadge, opts: VerifyBadgeOptions = {})
   const sigOk = envRes.valid;
   checks.push({ id: "issuer-signature", pass: sigOk, detail: sigOk ? `${envRes.verified}/${envRes.total} registry signature(s) valid` : "registry signature invalid" });
 
-  // Quantum-readiness: surface the post-quantum (ML-DSA-65) signature explicitly.
+  // Quantum-readiness. The PQ signature needs its OWN pin, for the same reason the
+  // classical one does — and the failure here is quieter, because the badge can be
+  // genuine. `verifyEnvelope` passes when every signature is valid over the payload,
+  // so an attacker can APPEND their own ML-DSA signature to a real registry badge:
+  // payload, payloadHash and the registry's classical signature are all untouched,
+  // the badge still pins to L1-trusted, and the extra signature is perfectly valid —
+  // over a payload the attacker did not write. Reporting that as quantum protection
+  // would let anyone paint "quantum-safe" onto somebody else's badge.
   const pqSig = env.signatures.find((s) => s.alg === "ml-dsa-65");
-  const pqProtected = !!pqSig && verifySignature(p, pqSig);
-  if (pqSig) checks.push({ id: "pq-signature", pass: pqProtected, detail: pqProtected ? "ML-DSA-65 post-quantum signature valid (hybrid)" : "ML-DSA-65 signature present but invalid" });
+  const pqSigValid = !!pqSig && verifySignature(p, pqSig);
+  const pqTrusted = !!pqSig && !!opts.trustedIssuerKeys && isTrusted(pqSig, opts.trustedIssuerKeys);
+  const pqProtected = pqSigValid && pqTrusted;
+  if (pqSig) {
+    checks.push({
+      id: "pq-signature",
+      pass: pqProtected,
+      severity: pqSigValid && !pqTrusted ? "warn" : undefined,
+      detail: pqProtected
+        ? "ML-DSA-65 post-quantum signature valid, from a pinned registry key (hybrid)"
+        : !pqSigValid
+          ? "ML-DSA-65 signature present but INVALID"
+          : opts.trustedIssuerKeys
+            ? `ML-DSA-65 signature is valid but its key ${pqSig.keyId} is not pinned — anyone can append a valid signature to a genuine badge, so this proves nothing about the issuer`
+            : "ML-DSA-65 signature present but unpinned (no trusted-key set supplied) — not quantum protection until the PQ key is pinned too",
+    });
+  }
 
   // Issuer pinning. A badge carries the signer's own `publicKey`, so a valid
   // `issuer-signature` says nothing about WHO signed it — only a pin does.
@@ -314,11 +345,15 @@ export function verifyBadge(env: VerifiableBadge, opts: VerifyBadgeOptions = {})
   const structurallyOk = hashOk && sigOk;
   // `L1-*` means "the registry issued this". A badge whose issuer we could not
   // pin has not earned an L1 label, whatever its self-signature says.
+  // `L1-*` means "the registry issued this". Neither branch that skipped the pin has
+  // established that, so neither may wear an L1 label — including the deliberate
+  // opt-out, which previously returned the exact label the fail-closed default was
+  // added to withhold.
   const level: BadgeVerifyResult["level"] = !structurallyOk
     ? "invalid"
     : trustedPass === true ? "L1-trusted"
     : trustedPass === false ? "L0-selfsigned"
-    : "L1-signed";
+    : "L0-wellformed";
   return {
     ok: structurallyOk && trustedPass !== false,
     level: structurallyOk ? level : "invalid",

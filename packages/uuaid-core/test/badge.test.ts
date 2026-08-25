@@ -99,10 +99,20 @@ describe("verifiable badge (IAASO-0003)", () => {
       { key: pq, keyId: "uuaid-registry-pq-1" },
     ]);
     expect(env.signatures.map((s) => s.alg).sort()).toEqual(["ed25519", "ml-dsa-65"]);
-    const r = verifyBadge(env, { trustedIssuerKeys: { "uuaid-registry-1": reg.publicKey }, now: new Date("2026-07-06T01:00:00Z") });
+    // Both keys pinned: the PQ signature needs its own pin, exactly like the classical one.
+    const pins = { "uuaid-registry-1": reg.publicKey, "uuaid-registry-pq-1": pq.publicKey };
+    const r = verifyBadge(env, { trustedIssuerKeys: pins, now: new Date("2026-07-06T01:00:00Z") });
     expect(r.ok).toBe(true);
     expect(r.pqProtected).toBe(true);
     expect(r.checks.find((c) => c.id === "pq-signature")!.pass).toBe(true);
+
+    // Pin the classical key ONLY: the badge is still genuine, but an unpinned PQ
+    // key is not quantum protection and must not be reported as any.
+    const half = verifyBadge(env, { trustedIssuerKeys: { "uuaid-registry-1": reg.publicKey }, now: new Date("2026-07-06T01:00:00Z") });
+    expect(half.ok).toBe(true);
+    expect(half.level).toBe("L1-trusted");
+    expect(half.pqProtected).toBe(false);
+    expect(half.checks.find((c) => c.id === "pq-signature")!.severity).toBe("warn");
 
     // Tampering is caught by BOTH signatures + the hash bind.
     env.payload.status = "revoked";
@@ -146,17 +156,19 @@ describe("verifiable badge (IAASO-0003)", () => {
     // Every OTHER check still passes — which is precisely why the pin is load-bearing.
     expect(def.checks.find((c) => c.id === "issuer-signature")!.pass).toBe(true);
     expect(def.checks.find((c) => c.id === "hash-bound")!.pass).toBe(true);
-    expect(def.pqProtected).toBe(true);
+    // …and it can no longer even claim quantum protection: the PQ key is unpinned too.
+    expect(def.pqProtected).toBe(false);
 
     // Pinning the real root rejects it for the right reason.
     const pinned = verifyBadge(forged, { trustedIssuerKeys: { "uuaid-registry-1": reg.publicKey }, now: new Date("2026-07-06T01:00:00Z") });
     expect(pinned.ok).toBe(false);
     expect(pinned.level).toBe("L0-selfsigned");
 
-    // The named opt-out is a structure check only, never a trust verdict.
+    // The named opt-out is a structure check only, never a trust verdict — and it
+    // must not wear an L1 label either, which is what it used to do.
     const structural = verifyBadge(forged, { allowUnpinnedIssuer: true, now: new Date("2026-07-06T01:00:00Z") });
     expect(structural.ok).toBe(true);
-    expect(structural.level).toBe("L1-signed");
+    expect(structural.level).toBe("L0-wellformed");
     expect(structural.checks.find((c) => c.id === "issuer-trusted")!.pass).toBe(false);
   });
 });
@@ -214,5 +226,58 @@ describe("name claims (IAASO-0003 subject.nameVerified)", () => {
     const r = verifyBadge(forged, { trustedIssuerKeys: pins, now: at });
     expect(r.ok).toBe(false);
     expect(r.level).toBe("L0-selfsigned");
+  });
+});
+
+/**
+ * Second review round (A1, 2026-08-25). Every case below is the same shape as the
+ * original bug — an object authenticated against a key it carries itself — found
+ * in a place the first fix did not reach.
+ */
+describe("issuer pinning: the places the first fix missed", () => {
+  const reg = generateEd25519();
+  const at = new Date("2026-07-06T01:00:00Z");
+
+  it("an APPENDED post-quantum signature cannot make someone else's badge quantum-safe", () => {
+    // The registry issues a classical-only badge. An attacker appends their own
+    // ML-DSA-65 signature over the UNMODIFIED payload: payloadHash still matches,
+    // the registry's signature still verifies, verifyEnvelope still sees every
+    // signature as valid — so the badge stays L1-trusted, as it should. What must
+    // NOT happen is the attacker's signature being reported as quantum protection.
+    const env = sealBadge(payload(), { key: reg, keyId: "uuaid-registry-1" });
+    const attackerPq = generateMlDsa65();
+    const appended = sealBadge(env.payload, { key: attackerPq, keyId: "uuaid-registry-pq-1" });
+    env.signatures.push(appended.signatures[0]);
+
+    const r = verifyBadge(env, { trustedIssuerKeys: { "uuaid-registry-1": reg.publicKey }, now: at });
+    expect(r.ok).toBe(true);                 // the badge really is the registry's
+    expect(r.level).toBe("L1-trusted");
+    expect(r.pqProtected).toBe(false);       // the PQ signature is not
+    const c = r.checks.find((x) => x.id === "pq-signature")!;
+    expect(c.pass).toBe(false);
+    expect(c.detail).toContain("not pinned");
+  });
+
+  it("allowUnpinnedIssuer never returns an L1 label", () => {
+    const attacker = generateEd25519();
+    const forged = sealBadge(payload(), { key: attacker, keyId: "uuaid-registry-1" });
+    const r = verifyBadge(forged, { allowUnpinnedIssuer: true, now: at });
+    // ok stays true so a structure probe can assert well-formedness — but the
+    // LABEL must not say the registry issued it, because nothing checked that.
+    expect(r.level).toBe("L0-wellformed");
+    expect(r.level).not.toBe("L1-signed");
+    expect(r.checks.find((c) => c.id === "issuer-trusted")!.pass).toBe(false);
+  });
+
+  it("a badge whose keyId collides with Object.prototype does not throw", () => {
+    for (const keyId of ["constructor", "__proto__", "toString"]) {
+      const attacker = generateEd25519();
+      const forged = sealBadge(payload({
+        issuer: { id: "uuaid-registry", name: "UUAID Registry", keyId },
+      }), { key: attacker, keyId });
+      const r = verifyBadge(forged, { trustedIssuerKeys: { "uuaid-registry-1": reg.publicKey }, now: at });
+      expect(r.ok, keyId).toBe(false);
+      expect(r.level, keyId).toBe("L0-selfsigned");
+    }
   });
 });

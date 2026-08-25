@@ -1,6 +1,6 @@
 {
   "name": "@uuaid/core",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "UUAID identifier grammar, canonical hashing, and crypto-agile signature envelopes.",
   "type": "module",
   "main": "./dist/index.js",
