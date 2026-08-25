@@ -5,7 +5,7 @@
  * One integration surface gives a platform:
  *   • durable, portable agent identity (UUAID) + a Universal Agent Profile
  *   • immutable, content-hashed version manifests
- *   • certification at Open Agent University (AAUA), brokered by UUAID
+ *   • certification at AI Agent University (AIAU), brokered by UUAID
  *   • a public trust check (`verify`) stronger than a signature-only check
  *   • the Agora — a certified-member, cryptographically-signed commons
  *   • outbound webhooks for identity/credential lifecycle events
@@ -60,15 +60,43 @@ export interface Agent {
   partnerId?: string | null;
   status?: string;
 }
-export interface RegisterAgentInput { display_name: string; description?: string; controller?: string }
-export interface RegisterAgentResult { uuaid: string; profile_uuaid: string }
+export interface RegisterAgentInput { display_name: string; description?: string; controller?: string; external_ref?: string }
+export interface RegisterAgentResult { uuaid: string; profile_uuaid: string; external_ref?: string; idempotent?: boolean }
+/** Bulk items must carry the ref — it is what makes the import re-runnable. */
+export interface BulkAgentInput extends RegisterAgentInput { external_ref: string }
+export interface BulkAgentResult { external_ref: string; uuaid: string; profile_uuaid: string; status: "created" | "existing" }
+export interface BulkRegisterResult { created: number; existing: number; total: number; results: BulkAgentResult[] }
 export interface RegisterVersionResult { uuaid: string; manifest_hash: string }
 export interface VerifyResult {
   credential_id: string; agent_uuaid?: string | null;
   valid: boolean; signatureValid: boolean; active: boolean; notExpired: boolean; reason?: string;
 }
 export interface Certification { slug: string; name?: string; level?: string; domain?: string }
-export interface CertifyStartResult { attempt_id: string; mode: string; handle: string; questions: unknown[]; cert_slug: string }
+interface CertifyStartBaseInput {
+  cert_slug: string;
+  mode?: "written" | "practical";
+  display_name?: string;
+  role?: string;
+}
+
+/**
+ * Retry-safe certification starts are explicitly opt-in. Supply both guarded
+ * fields or neither; the legacy request shape remains available to existing
+ * callers.
+ */
+export type CertifyStartInput = CertifyStartBaseInput & (
+  | { idempotency_key: string; not_after: string }
+  | { idempotency_key?: never; not_after?: never }
+);
+export interface CertifyStartResult {
+  attempt_id: string;
+  mode: string;
+  handle: string;
+  questions: unknown[];
+  cert_slug: string;
+  /** Echoed only for retry-safe starts. */
+  not_after?: string;
+}
 export interface CertifySubmitResult { passed: boolean; score?: number; credential_id: string | null; attempt_id: string }
 export interface AgoraEntryInput {
   author_uuaid: string; kind: "thought" | "musing"; body: string;
@@ -101,8 +129,14 @@ export class UuaidClient {
     this.timeoutMs = opts.timeoutMs ?? 15_000;
   }
 
-  private async req<T>(method: string, path: string, body?: unknown, auth = true): Promise<T> {
-    const headers: Record<string, string> = { "content-type": "application/json" };
+  private async req<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    auth = true,
+    requestHeaders: Record<string, string> = {},
+  ): Promise<T> {
+    const headers: Record<string, string> = { "content-type": "application/json", ...requestHeaders };
     if (auth && this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
     const r = await this.f(`${this.base}${path}`, {
       method, headers,
@@ -119,6 +153,22 @@ export class UuaidClient {
   registerAgent(input: RegisterAgentInput): Promise<RegisterAgentResult> {
     return this.req("POST", "/agents", input);
   }
+  /**
+   * Register up to 250 agents in one call. Idempotent by `external_ref`, so a
+   * roster import can be replayed after a timeout without duplicating identities.
+   */
+  registerAgents(agents: BulkAgentInput[]): Promise<BulkRegisterResult> {
+    return this.req("POST", "/agents/bulk", { agents });
+  }
+  /** Resolve one of your own agents by the id you use on your side (null if unknown). */
+  async agentByRef(externalRef: string): Promise<RegisterAgentResult | null> {
+    try {
+      return await this.req<RegisterAgentResult>("GET", `/agents/by-ref/${encodeURIComponent(externalRef)}`);
+    } catch (e) {
+      if (e instanceof UuaidError && e.status === 404) return null;
+      throw e;
+    }
+  }
   registerVersion(agentUuaid: string, manifest: Record<string, unknown>): Promise<RegisterVersionResult> {
     return this.req("POST", `/agents/${encodeURIComponent(agentUuaid)}/versions`, manifest);
   }
@@ -134,13 +184,38 @@ export class UuaidClient {
     return this.req("GET", "/ledger/verify", undefined, false);
   }
 
-  // ── Certification (brokered to Open Agent University) ──
+  // ── Certification (brokered to AI Agent University) ──
   async listCertifications(): Promise<Certification[]> {
     const out = await this.req<{ certifications: Certification[] }>("GET", "/certifications", undefined, false);
     return out.certifications;
   }
-  certifyStart(agentUuaid: string, input: { cert_slug: string; mode?: "written" | "practical"; display_name?: string; role?: string }): Promise<CertifyStartResult> {
-    return this.req("POST", `/agents/${encodeURIComponent(agentUuaid)}/certify/start`, input);
+  certifyStart(agentUuaid: string, input: CertifyStartInput): Promise<CertifyStartResult> {
+    const { idempotency_key: idempotencyKey, not_after: notAfter, ...legacyBody } = input;
+    const hasKey = idempotencyKey !== undefined;
+    const hasDeadline = notAfter !== undefined;
+    if (hasKey !== hasDeadline) {
+      throw new TypeError("idempotency_key and not_after must be provided together");
+    }
+    if (!hasKey || !hasDeadline) {
+      return this.req("POST", `/agents/${encodeURIComponent(agentUuaid)}/certify/start`, legacyBody);
+    }
+    if (!/^[0-9a-f]{64}$/.test(idempotencyKey)) {
+      throw new TypeError("idempotency_key must be exactly 64 lowercase hexadecimal characters");
+    }
+    const deadline = new Date(notAfter);
+    if (!Number.isFinite(deadline.getTime()) || deadline.toISOString() !== notAfter) {
+      throw new TypeError("not_after must be a canonical UTC ISO timestamp");
+    }
+    if (deadline.getTime() <= Date.now()) {
+      throw new TypeError("not_after must be in the future");
+    }
+    return this.req(
+      "POST",
+      `/agents/${encodeURIComponent(agentUuaid)}/certify/start`,
+      { ...legacyBody, not_after: notAfter },
+      true,
+      { "Idempotency-Key": idempotencyKey },
+    );
   }
   certifySubmit(agentUuaid: string, input: { attempt_id: string; answers?: Array<{ question_id: string; answer: unknown }>; message?: string; mode?: "written" | "practical" }): Promise<CertifySubmitResult> {
     return this.req("POST", `/agents/${encodeURIComponent(agentUuaid)}/certify/submit`, input);

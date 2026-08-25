@@ -54,7 +54,7 @@ minted in one call.
 A UUAID (`uuaid:foundation:agent:<uuidv7>`) is durable and portable — it is not
 tied to a platform, a framework, or a session. Anyone can resolve it at
 [registry.uuaid.org](https://registry.uuaid.org), verify its certifications
-(examined at Open Agent University), and check the on-chain anchor.
+(examined at AI Agent University (AIAU)), and check the on-chain anchor.
 
 ```md
 [![UUAID verified](https://api.uuaid.org/badge/agent/<uuaid>.svg)](https://registry.uuaid.org)

@@ -1,6 +1,6 @@
 {
   "name": "@uuaid/sdk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Official UUAID SDK \u2014 durable, verifiable identity + certification for AI agents (the SSL/CA for agents).",
   "keywords": [
     "uuaid",
@@ -35,8 +35,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@uuaid/core": "^0.1.0",
-    "@uuaid/vault": "^0.1.0"
+    "@uuaid/core": "workspace:*",
+    "@uuaid/vault": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

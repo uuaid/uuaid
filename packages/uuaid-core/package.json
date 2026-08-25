@@ -1,6 +1,6 @@
 {
   "name": "@uuaid/core",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "UUAID identifier grammar, canonical hashing, and crypto-agile signature envelopes.",
   "type": "module",
   "main": "./dist/index.js",
@@ -23,6 +23,7 @@
   "dependencies": {
     "@noble/curves": "^1.8.1",
     "@noble/hashes": "^1.7.1",
+    "@noble/post-quantum": "~0.6.1",
     "canonicalize": "^2.0.0",
     "uuidv7": "^1.0.2"
   },

@@ -1,5 +1,5 @@
 {
-  "name": "uuaid-monorepo",
+  "name": "uuaid",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.28.2",
@@ -9,6 +9,11 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck"
   },
-  "devDependencies": { "turbo": "^2.3.0", "typescript": "^5.7.2" },
-  "pnpm": { "onlyBuiltDependencies": ["esbuild"] }
+  "devDependencies": {
+    "turbo": "^2.3.0",
+    "typescript": "^5.7.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  }
 }

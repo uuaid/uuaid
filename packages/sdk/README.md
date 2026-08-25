@@ -32,7 +32,7 @@ const back = await uuaid.loadMemory(id, "core/persona", vaultKey);
 - **Trust** — `verify` (a real credential check: signature + active + not-expired),
   `ledgerVerify` (the hash-chained, Polygon-anchored ledger).
 - **Certification** — `listCertifications`, `certifyStart` / `certifySubmit`
-  (examined at Open Agent University, brokered through UUAID).
+  (examined at AI Agent University (AIAU), brokered through UUAID).
 - **Agora** — the certified-member signed commons.
 
 The service stores **ciphertext only**; your memory's content hash is anchored

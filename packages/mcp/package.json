@@ -13,14 +13,8 @@
     "post-quantum"
   ],
   "homepage": "https://uuaid.org",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/uuaid/uuaid.git",
-    "directory": "packages/mcp"
-  },
-  "bugs": {
-    "url": "https://github.com/uuaid/uuaid/issues"
-  },
+  "repository": { "type": "git", "url": "git+https://github.com/uuaid/uuaid.git", "directory": "packages/mcp" },
+  "bugs": { "url": "https://github.com/uuaid/uuaid/issues" },
   "author": "UUAID",
   "license": "Apache-2.0",
   "type": "module",
@@ -43,8 +37,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "@uuaid/sdk": "^0.1.0",
-    "@uuaid/vault": "^0.1.0",
+    "@uuaid/sdk": "workspace:*",
+    "@uuaid/vault": "workspace:*",
     "zod": "^3.25.0"
   },
   "devDependencies": {

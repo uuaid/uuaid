@@ -1,0 +1,42 @@
+{
+  "name": "@uuaid/provenance",
+  "version": "0.2.0",
+  "description": "IAASO-0004 media provenance \u2014 sign/embed/verify UUAID provenance manifests in PNG/JPEG, and verify PKCS#7-signed PDFs (incl. hybrid post-quantum seals).",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.8.1",
+    "@noble/hashes": "^1.7.1",
+    "@noble/post-quantum": "~0.6.1",
+    "@uuaid/core": "workspace:*",
+    "asn1js": "^3.0.10",
+    "pkijs": "^3.4.0"
+  },
+  "devDependencies": {
+    "@e-sig/core": "^0.6.0",
+    "@types/node": "^22.19.21",
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

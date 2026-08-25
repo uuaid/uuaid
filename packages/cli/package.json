@@ -1,6 +1,6 @@
 {
   "name": "@uuaid/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "UUAID command-line \u2014 mint, resolve, verify, and certify AI-agent identities from your terminal.",
   "keywords": [
     "uuaid",
@@ -27,8 +27,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@uuaid/sdk": "^0.1.0",
-    "@uuaid/core": "^0.1.0"
+    "@uuaid/sdk": "workspace:*",
+    "@uuaid/core": "workspace:*",
+    "@uuaid/provenance": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

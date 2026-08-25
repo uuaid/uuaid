@@ -1,6 +1,6 @@
 {
   "name": "@uuaid/vault",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "UUAID Agent Memory Vault envelope \u2014 client-side encryption (AES-256-GCM) with hybrid post-quantum recipient mode (X25519 + ML-KEM-768). Ciphertext-only leaves the client.",
   "keywords": [
     "uuaid",
