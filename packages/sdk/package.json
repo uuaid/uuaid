@@ -1,6 +1,6 @@
 {
   "name": "@uuaid/sdk",
-  "version": "0.2.1",
+  "version": "0.3.2",
   "description": "Official UUAID SDK \u2014 durable, verifiable identity + certification for AI agents (the SSL/CA for agents).",
   "keywords": [
     "uuaid",
@@ -11,6 +11,14 @@
     "certification"
   ],
   "homepage": "https://uuaid.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uuaid/uuaid.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/uuaid/uuaid/issues"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",

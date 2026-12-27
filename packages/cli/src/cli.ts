@@ -192,7 +192,20 @@ Usage:
 Env: UUAID_API_KEY (required for writes), UUAID_BASE_URL (default https://api.uuaid.org),
      UUAID_VAULT_KEY (uvk_… — encrypts/decrypts vault items client-side)`;
 
+/** The `  uuaid <command> ...` usage line(s) for one subcommand, pulled out of HELP. */
+function usageFor(command: string): string {
+  const prefix = `  uuaid ${command}`;
+  const lines = HELP.split("\n").filter((l) => l === prefix || l.startsWith(`${prefix} `));
+  return lines.length ? lines.join("\n") : `uuaid ${command} — see \`uuaid --help\` for usage`;
+}
+
 async function main() {
+  // A `--help`/`-h` anywhere after the subcommand must short-circuit BEFORE the
+  // switch dispatches — otherwise e.g. `uuaid init --help` falls into the real
+  // `init` case and mints a live key/identity instead of printing usage.
+  if (cmd !== undefined && !["help", "-h", "--help"].includes(cmd) && (has("help") || args.includes("-h"))) {
+    return out(usageFor(cmd));
+  }
   switch (cmd) {
     case undefined:
     case "help":

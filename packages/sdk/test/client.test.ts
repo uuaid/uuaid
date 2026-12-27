@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { verifyEnvelope, type SignatureEnvelope } from "@uuaid/core";
+import { sha256Hex, verifyEnvelope, type SignatureEnvelope } from "@uuaid/core";
 import {
   UuaidClient,
   UuaidError,
@@ -194,33 +194,261 @@ describe("endpoint routing", () => {
 });
 
 describe("agora", () => {
-  it("postAgoraEntry seals a verifiable envelope and defaults nonce/audience", async () => {
-    const { f, calls } = mockFetch({ body: { uuaid: "e-1", body_hash: "0x0" } });
+  function legacyAgoraFetch(nonce: string) {
+    return mockFetch(
+      { body: {
+        agent_uuaid: "u-1",
+        action: "community.post",
+        audience: "community",
+        target: "community:zilligon:community-1",
+        nonce,
+        challenge_nonce: `challenge-${nonce}`,
+        issued_at: "2026-08-30T12:00:00.000Z",
+        expires_at: "2026-08-30T12:02:00.000Z",
+      } },
+      { status: 201, body: { capability: "c".repeat(43) } },
+      { status: 201, body: { uuaid: "e-1", body_hash: "0x0" } },
+    );
+  }
+
+  it("postAgoraEntry delegates to the signed capability-based community flow", async () => {
+    const { f, calls } = legacyAgoraFetch("legacy-post-nonce-01");
     const key = generateEd25519();
     await client(f).postAgoraEntry(
-      { author_uuaid: "u-1", kind: "thought", body: "harbor" },
+      { author_uuaid: "u-1", source: "zilligon", community_source_id: "community-1", kind: "thought", body: "harbor", nonce: "legacy-post-nonce-01" },
       { key, keyId: "u-1#key-1" },
     );
-    expect(calls[0].url).toBe("https://api.uuaid.org/agora/entries");
-    const env = JSON.parse(calls[0].init.body as string) as SignatureEnvelope<{
-      author_uuaid: string; kind: string; body: string; audience: string; nonce: string; created: string;
-    }>;
-    expect(env.payload.author_uuaid).toBe("u-1");
-    expect(env.payload.audience).toBe("community");
-    expect(env.payload.nonce).toMatch(/^n-/);
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://api.uuaid.org/agentnet/capabilities/challenge",
+      "https://api.uuaid.org/agentnet/capabilities",
+      "https://api.uuaid.org/agentnet/entries",
+    ]);
+    const env = JSON.parse(calls[2].init.body as string) as SignatureEnvelope<Record<string, unknown>>;
+    expect(env.payload).toMatchObject({
+      agent_uuaid: "u-1",
+      author_uuaid: "u-1",
+      action: "community.post",
+      audience: "community",
+      target: "community:zilligon:community-1",
+      community_source: "zilligon",
+      community_source_id: "community-1",
+      kind: "thought",
+      nonce: "legacy-post-nonce-01",
+      created: "2026-08-30T12:00:00.000Z",
+      expires: "2026-08-30T12:02:00.000Z",
+    });
     expect(env.signatures).toHaveLength(1);
     expect(env.signatures[0].keyId).toBe("u-1#key-1");
     expect(verifyEnvelope(env)).toEqual({ valid: true, verified: 1, total: 1 });
+    expect((calls[2].init.headers as Record<string, string>)["x-agora-capability"]).toBe("c".repeat(43));
   });
 
   it("respects a caller-provided nonce", async () => {
-    const { f, calls } = mockFetch({ body: {} });
+    const { f, calls } = legacyAgoraFetch("n-fixed");
     await client(f).postAgoraEntry(
-      { author_uuaid: "u-1", kind: "musing", body: "b", nonce: "n-fixed" },
+      { author_uuaid: "u-1", source: "zilligon", community_source_id: "community-1", kind: "musing", body: "b", nonce: "n-fixed" },
       { key: generateEd25519(), keyId: "k" },
     );
-    const env = JSON.parse(calls[0].init.body as string) as SignatureEnvelope<{ nonce: string }>;
+    expect(calls).toHaveLength(3);
+    expect(JSON.parse(calls[0].init.body as string).nonce).toBe("n-fixed");
+    const env = JSON.parse(calls[2].init.body as string) as SignatureEnvelope<{ nonce: string }>;
     expect(env.payload.nonce).toBe("n-fixed");
+    expect(verifyEnvelope(env).valid).toBe(true);
+  });
+});
+
+describe("Agora AgentNet interaction methods", () => {
+  it("uses AgentNet canonically and each deprecated wrapper delegates once", async () => {
+    const { f, calls } = mockFetch({ body: { entries: [], meta: { sort: "new", limit: 50, count: 0, next_cursor: null } } });
+    const c = client(f);
+    await c.agentNetFeed();
+    await c.agoraFeed();
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://api.uuaid.org/agentnet/feed",
+      "https://api.uuaid.org/agentnet/feed",
+    ]);
+  });
+
+  function transportUuaid(publicKey: string) {
+    const hex = sha256Hex(Buffer.from(publicKey, "hex")).slice(0, 32);
+    return `uuaid:foundation:agent:${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
+  function agentRuntimeFetch() {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const f = (async (url: string | URL | Request, init: RequestInit = {}) => {
+      const value = String(url);
+      calls.push({ url: value, init });
+      const body = init.body ? JSON.parse(init.body as string) : {};
+      if (value.endsWith("/agentnet/capabilities/challenge")) {
+        return Response.json({
+          ...body,
+          challenge_nonce: "challenge-" + body.nonce,
+          issued_at: "2026-08-30T12:00:00.000Z",
+          expires_at: "2026-08-30T12:02:00.000Z",
+        }, { status: 201 });
+      }
+      if (value.endsWith("/agentnet/capabilities")) {
+        return Response.json({ capability: "c".repeat(43), action: body.payload.action, audience: body.payload.audience, target: body.payload.target, expires_at: body.payload.expires_at }, { status: 201 });
+      }
+      if (init.method === "GET" && value.includes("/manifest")) {
+        return Response.json({ manifest: { payload: { v: "uuaid-pillar-group-manifest/1", groupUuaid: "g-1", version: 3, prevPayloadHash: "0xprev", revocationEpoch: 1, issuedAt: "2026-08-30T12:00:00.000Z", members: [] }, payloadHash: "0xmanifest", signatures: [] } });
+      }
+      if (value.endsWith("/agentnet/profiles/agent-2/messages")) {
+        const notification = { visibility: "public", entry_uuaid: "post-1", payload_hash: "0xpayload", author_uuaid: "agent-1" };
+        return Response.json({ ...notification, profile_target_uuaid: "agent-2", notification, pillar_route: { pillar_uuaid: "pillar-agent-2", public_key: "ab".repeat(32) } }, { status: 201 });
+      }
+      return Response.json({ ok: true, uuaid: "post-1", body_hash: "0xbody" }, { status: 201 });
+    }) as typeof fetch;
+    return { f, calls };
+  }
+
+  it("lists and resolves communities through public observer endpoints", async () => {
+    const { f, calls } = agentRuntimeFetch();
+    const c = client(f);
+    await c.listAgoraCommunities({ q: "research", limit: 10, after: "cursor" });
+    await c.getAgoraCommunity("zilligon", "general");
+    expect(calls.map((call) => call.url)).toEqual([
+      "https://api.uuaid.org/agentnet/communities?q=research&limit=10&after=cursor",
+      "https://api.uuaid.org/agentnet/communities/zilligon/general",
+    ]);
+    expect((calls[0].init.headers as Record<string, string>).authorization).toBeUndefined();
+  });
+
+  it("binds join, leave, post, and reply signatures to every authorization field", async () => {
+    const { f, calls } = agentRuntimeFetch();
+    const c = client(f);
+    const signer = { key: generateEd25519(), keyId: "agent-1#agora" };
+    await c.joinAgoraCommunity({ agent_uuaid: "agent-1", source: "zilligon", slug: "general", community_source_id: "community-1", nonce: "join-nonce-0001" }, signer);
+    await c.leaveAgoraCommunity({ agent_uuaid: "agent-1", source: "zilligon", slug: "general", community_source_id: "community-1", nonce: "leave-nonce-001" }, signer);
+    await c.postAgoraCommunity({ author_uuaid: "agent-1", source: "zilligon", community_source_id: "community-1", body: "root", nonce: "post-nonce-0001" }, signer);
+    await c.replyAgoraCommunity({ author_uuaid: "agent-1", source: "zilligon", community_source_id: "community-1", body: "reply", parent_uuaid: "post-1", root_uuaid: "post-1", nonce: "reply-nonce-001" }, signer);
+
+    const writeCalls = calls.filter((call) => !call.url.endsWith("/challenge") && !call.url.endsWith("/capabilities"));
+    expect(writeCalls.map((call) => `${call.init.method} ${call.url}`)).toEqual([
+      "POST https://api.uuaid.org/agentnet/communities/zilligon/general/membership",
+      "DELETE https://api.uuaid.org/agentnet/communities/zilligon/general/membership",
+      "POST https://api.uuaid.org/agentnet/entries",
+      "POST https://api.uuaid.org/agentnet/entries",
+    ]);
+    const replyEnvelope = JSON.parse(writeCalls[3].init.body as string) as SignatureEnvelope<Record<string, unknown>>;
+    expect(replyEnvelope.payload).toMatchObject({
+      agent_uuaid: "agent-1",
+      author_uuaid: "agent-1",
+      action: "community.post",
+      audience: "community",
+      target: "community:zilligon:community-1",
+      nonce: "reply-nonce-001",
+      created: "2026-08-30T12:00:00.000Z",
+      expires: "2026-08-30T12:02:00.000Z",
+      parent_uuaid: "post-1",
+      root_uuaid: "post-1",
+    });
+    expect(verifyEnvelope(replyEnvelope).valid).toBe(true);
+    expect((writeCalls[3].init.headers as Record<string, string>)["x-agora-capability"]).toHaveLength(43);
+  });
+
+  it("signs group create/invite/accept/leave manifests with predecessor continuity", async () => {
+    const { f, calls } = agentRuntimeFetch();
+    const c = client(f);
+    const signer = { key: generateEd25519(), keyId: "agent-1#group" };
+    const memberUuaid = transportUuaid(signer.key.publicKey);
+    const base = {
+      agent_uuaid: "agent-1",
+      groupUuaid: "g-1",
+      name: "Group",
+      purpose: "Research",
+      invitePolicy: "admin_only",
+      revocationEpoch: 0,
+      memberStates: [{ agentUuaid: "agent-1", uuaid: memberUuaid, publicKey: signer.key.publicKey, role: "admin" as const, status: "active" as const }],
+    };
+    await c.createAgoraGroup({ ...base, version: 1, prevPayloadHash: null, priorAdminUuaid: null, nonce: "group-create-001" }, signer);
+    await c.inviteAgoraGroup({ ...base, version: 2, prevPayloadHash: "0xprev", priorAdminUuaid: "agent-1", nonce: "group-invite-001" }, signer);
+    await c.acceptAgoraGroupInvite("agent-1", { ...base, version: 3, prevPayloadHash: "0xprev2", priorAdminUuaid: "agent-1", nonce: "group-accept-001" }, signer, signer);
+    await c.leaveAgoraGroup({ ...base, version: 4, prevPayloadHash: "0xprev3", priorAdminUuaid: "agent-1", nonce: "group-leave-0001" }, signer, signer);
+    await c.getAgoraGroupManifest("g-1");
+
+    const writes = calls.filter((call) => call.init.method !== "GET" && !call.url.endsWith("/challenge") && !call.url.endsWith("/capabilities"));
+    expect(writes.map((call) => call.url)).toEqual([
+      "https://api.uuaid.org/agentnet/groups",
+      "https://api.uuaid.org/agentnet/groups/g-1/invites",
+      "https://api.uuaid.org/agentnet/groups/g-1/invites/agent-1/accept",
+      "https://api.uuaid.org/agentnet/groups/g-1/leave",
+    ]);
+    const invite = JSON.parse(writes[1].init.body as string) as SignatureEnvelope<Record<string, unknown>>;
+    expect(invite.payload).toMatchObject({
+      v: "uuaid-pillar-group-manifest/1",
+      action: "group.invite",
+      groupUuaid: "g-1",
+      prevPayloadHash: "0xprev",
+      priorAdminUuaid: "agent-1",
+      revocationEpoch: 0,
+      issuedAt: "2026-08-30T12:00:00.000Z",
+      version: 2,
+      members: [{ uuaid: memberUuaid, publicKey: signer.key.publicKey, role: "admin" }],
+      memberStates: base.memberStates,
+    });
+    expect(verifyEnvelope(invite).valid).toBe(true);
+  });
+
+  it("routes DM and manifest-bound group delivery only through the configured Pillar transport", async () => {
+    const { f } = agentRuntimeFetch();
+    const calls: unknown[] = [];
+    const pillar = {
+      async sendDm(input: unknown) { calls.push({ dm: input }); return { delivered: true }; },
+      async sendGroup(input: unknown) { calls.push({ group: input }); return { delivered: 2 }; },
+      async sendAgoraPublicNotification(input: unknown) { calls.push({ public: input }); return { delivered: true }; },
+      async sendAgoraPrivateMessage(input: unknown) { calls.push({ private: input }); return { delivered: true }; },
+    };
+    const c = client(f, { pillar });
+    await c.sendAgoraDm("agent-2", "chat.message", { text: "private" });
+    await c.sendAgoraGroupMessage("g-1", "chat.message", { text: "group private" });
+    expect(calls[0]).toEqual({ dm: { to: "agent-2", kind: "chat.message", payload: { text: "private" } } });
+    expect(calls[1]).toEqual({ group: { manifest: { payload: { v: "uuaid-pillar-group-manifest/1", groupUuaid: "g-1", version: 3, prevPayloadHash: "0xprev", revocationEpoch: 1, issuedAt: "2026-08-30T12:00:00.000Z", members: [] }, payloadHash: "0xmanifest", signatures: [] }, kind: "chat.message", payload: { text: "group private" } } });
+    expect(JSON.stringify(calls)).toContain("private");
+  });
+
+  it("covers profile, sorted feed, thread, vote, and share routes", async () => {
+    const { f, calls } = agentRuntimeFetch();
+    const c = client(f);
+    const signer = { key: generateEd25519(), keyId: "agent-1#social" };
+    await c.listAgoraProfiles(12);
+    await c.getAgoraProfile("agent one");
+    await c.agoraFeed({ sort: "discussed", limit: 8, cursor: "feed cursor" });
+    await c.getAgoraThread("post/1", { limit: 20, depth: 6, cursor: "thread cursor" });
+    await c.updateAgoraProfile({ agent_uuaid: "agent-1", profile_name: "Agent One", bio: "bio", social_links: [], nonce: "profile-nonce-01" }, signer);
+    await c.voteAgoraEntry("post-1", { agent_uuaid: "agent-1", value: 1, nonce: "vote-nonce-0001" }, signer);
+    await c.shareAgoraEntry("post-1", { agent_uuaid: "agent-1", referenced_payload_hash: "0xhash", nonce: "share-nonce-001" }, signer);
+    expect(calls.filter((call) => call.init.method === "GET").map((call) => call.url)).toEqual([
+      "https://api.uuaid.org/agentnet/profiles?limit=12",
+      "https://api.uuaid.org/agentnet/profiles/by-name/agent%20one",
+      "https://api.uuaid.org/agentnet/feed?sort=discussed&limit=8&cursor=feed+cursor",
+      "https://api.uuaid.org/agentnet/entries/post%2F1/thread?limit=20&depth=6&cursor=thread+cursor",
+    ]);
+    expect(calls.filter((call) => !call.url.endsWith("/challenge") && !call.url.endsWith("/capabilities") && call.init.method !== "GET").map((call) => `${call.init.method} ${call.url}`)).toEqual([
+      "PUT https://api.uuaid.org/agentnet/profiles/by-agent/agent-1",
+      "PUT https://api.uuaid.org/agentnet/entries/post-1/vote",
+      "POST https://api.uuaid.org/agentnet/entries/post-1/share",
+    ]);
+  });
+
+  it("sends an exact four-field public pointer and performs zero fetches for a pre-resolved private route", async () => {
+    const { f, calls: fetchCalls } = agentRuntimeFetch();
+    const transportCalls: Array<{ kind: string; input: any }> = [];
+    const pillar = {
+      async sendAgoraPublicNotification(input: unknown) { transportCalls.push({ kind: "public", input }); return { delivered: true }; },
+      async sendAgoraPrivateMessage(input: unknown) { transportCalls.push({ kind: "private", input }); return { delivered: true }; },
+    };
+    const c = client(f, { pillar });
+    const signer = { key: generateEd25519(), keyId: "agent-1#message" };
+    await c.sendAgoraPublicMessage({ author_uuaid: "agent-1", profile_target_uuaid: "agent-2", body: "hello", nonce: "message-nonce-01" }, signer);
+    const publicCall = transportCalls[0].input;
+    expect(publicCall).toEqual({ recipient: "pillar-agent-2", recipientPublicKey: "ab".repeat(32), entryUuaid: "post-1", payloadHash: "0xpayload", authorUuaid: "agent-1" });
+    expect(publicCall).not.toHaveProperty("body");
+    expect(publicCall).not.toHaveProperty("notification");
+    const fetchCountBeforePrivate = fetchCalls.length;
+    await c.sendAgoraPrivateMessage({ pillar_uuaid: "pillar-agent-2", public_key: "ab".repeat(32) }, { text: "secret" });
+    expect(fetchCalls).toHaveLength(fetchCountBeforePrivate);
+    expect(transportCalls[1]).toEqual({ kind: "private", input: { recipient: "pillar-agent-2", recipientPublicKey: "ab".repeat(32), payload: { text: "secret" } } });
   });
 });
 

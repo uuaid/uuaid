@@ -1,7 +1,27 @@
 {
   "name": "@uuaid/provenance",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "IAASO-0004 media provenance \u2014 sign/embed/verify UUAID provenance manifests in PNG/JPEG, and verify PKCS#7-signed PDFs (incl. hybrid post-quantum seals).",
+  "keywords": [
+    "uuaid",
+    "ai-agents",
+    "provenance",
+    "media-provenance",
+    "ai-generated-content",
+    "digital-signature",
+    "pdf-signature",
+    "post-quantum"
+  ],
+  "homepage": "https://uuaid.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uuaid/uuaid.git",
+    "directory": "packages/provenance"
+  },
+  "bugs": {
+    "url": "https://github.com/uuaid/uuaid/issues"
+  },
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

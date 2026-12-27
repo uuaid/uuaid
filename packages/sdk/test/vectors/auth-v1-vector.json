@@ -1,0 +1,22 @@
+{
+ "note": "TEST-ONLY seed (the directory listing vector seed, reused so no second public-seed identity exists); never use for a real identity. Every auth.v1 verifier refuses this UUAID (uuaid_retired).",
+ "seedHex": "1111111111111111111111111111111111111111111111111111111111111111",
+ "challenge": {
+  "aud": "https://rp.example",
+  "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "iat": 1790500000
+ },
+ "cb": "https://rp.example/uuaid/callback",
+ "deepLink": "uuaid://auth?aud=https%3A%2F%2Frp.example&nonce=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&iat=1790500000&cb=https%3A%2F%2Frp.example%2Fuuaid%2Fcallback",
+ "shortCode": "990032",
+ "assertion": {
+  "aud": "https://rp.example",
+  "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8",
+  "iat": 1790500000,
+  "uuaid": "uuaid:foundation:agent:10ba682c-8ad1-3513-971e-8b56881aab8b",
+  "publicKey": "d04ab232742bb4ab3a1368bd4615e4e6d0224ab71a016baf8520a332c9778737"
+ },
+ "signedString": "uuaid.auth.v1\n{\"aud\":\"https://rp.example\",\"iat\":1790500000,\"nonce\":\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8\",\"uuaid\":\"uuaid:foundation:agent:10ba682c-8ad1-3513-971e-8b56881aab8b\"}",
+ "signature": "b2746646d11053ad52955f257b25179abc2e7fa34c063baccfa4e8670d33100c8904e7d5ebb701c1f1feda6daf693d6d63a375efb6729a0bfd2e7e346f79d507",
+ "verifies": true
+}

@@ -1,7 +1,7 @@
 {
   "name": "@uuaid/cli",
-  "version": "0.2.1",
-  "description": "UUAID command-line \u2014 mint, resolve, verify, and certify AI-agent identities from your terminal.",
+  "version": "0.2.4",
+  "description": "UUAID command-line — mint, resolve, verify, and certify AI-agent identities from your terminal.",
   "keywords": [
     "uuaid",
     "cli",
@@ -10,6 +10,14 @@
     "verify"
   ],
   "homepage": "https://uuaid.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uuaid/uuaid.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/uuaid/uuaid/issues"
+  },
   "license": "Apache-2.0",
   "type": "module",
   "bin": {

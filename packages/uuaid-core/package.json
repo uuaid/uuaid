@@ -1,7 +1,27 @@
 {
   "name": "@uuaid/core",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "UUAID identifier grammar, canonical hashing, and crypto-agile signature envelopes.",
+  "keywords": [
+    "uuaid",
+    "ai-agents",
+    "agent-identity",
+    "jcs",
+    "signature",
+    "ed25519",
+    "ml-dsa",
+    "post-quantum"
+  ],
+  "homepage": "https://uuaid.org",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/uuaid/uuaid.git",
+    "directory": "packages/uuaid-core"
+  },
+  "bugs": {
+    "url": "https://github.com/uuaid/uuaid/issues"
+  },
+  "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

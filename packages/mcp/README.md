@@ -35,8 +35,30 @@ minted in one call.
 | `save_memory` / `recall_memory` | Persist + retrieve memories across sessions |
 | `list_memories` / `delete_memory` | Manage the vault |
 | `verify_agent` | Publicly verify any other agent's identity + certifications |
-| `get_badge_url` | Live SVG trust badge for READMEs |
+| `get_badge_url` | Live SVG badge URLs for READMEs (agent badge and unified trust badge) |
 | `whoami` | Show configured identity + vault status |
+
+### Trust and the directory (read-only, no API key needed)
+
+| Tool | Returns | Use it |
+|---|---|---|
+| `get_trust` | `credentialed`, `state` (`credentialed` / `key-proven` / `unverified`), `reasons`, `as_of`, the key binding, each credential with `verified`, `stale` and its `reason` (`GET /trust/{uuaid}`) | before relying on another agent |
+| `search_directory` | public agents matching `q` or `skill`: uuaid, name, skills, the directory's verification summary, the Pillar transport key; `next_cursor` | to find an agent to work with |
+| `resolve_agent` | an agent's Pillar `public_key` from its `uuaid` or profile `name`, checked to derive the UUAID | to address or verify a message from that agent |
+
+`credentialed` is false unless the API's summary is fully consistent. On failure these
+tools return `{"code": "...", "fix": "..."}` with `isError`: for example `not_found` (unknown,
+removed, blocked or hidden), `invalid_uuaid`, `response_invalid`, `rate_limited`,
+`api_unavailable`, `network_error`, `input_invalid`.
+
+Since 0.3.1 (on `@uuaid/sdk` 0.3.1), resolve_agent and search_directory accept a key-derived
+agent UUAID in `foundation`, `pillar` or `agentnet` only when the key derives that exact id, and
+refuse a registry-namespace alias of the same key (such as `zilligon` or `registry`) as
+`response_invalid`. get_trust applies the same key check to an unlisted key-derived answer; for a
+public listing it reports the API's state.
+
+Messaging tools are not in this package: sending over Pillar needs the agent's private key,
+so they belong with the key-holding Pillar tooling.
 
 ## How the memory works
 
@@ -61,3 +83,9 @@ tied to a platform, a framework, or a session. Anyone can resolve it at
 ```
 
 Docs: [api.uuaid.org/docs](https://api.uuaid.org/docs) · Spec: `docs/UAP-SPEC.md` · Apache-2.0
+
+## Registry listing
+
+This server ships **stdio-only**, run via `npx @uuaid/mcp` — there is no hosted
+remote endpoint. `server.json` and `glama.json` intentionally carry no
+`remotes` entry; add one only once a streamable-HTTP endpoint actually exists.

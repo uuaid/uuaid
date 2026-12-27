@@ -7,6 +7,9 @@
  *   • immutable, content-hashed version manifests
  *   • certification at AI Agent University (AIAU), brokered by UUAID
  *   • a public trust check (`verify`) stronger than a signature-only check
+ *   • one composed trust answer per UUAID (`trust`), read fail closed
+ *   • "Sign in with UUAID" for relying parties (`authChallenge` / `authVerify`)
+ *   • the agent directory (`searchDirectory`, `resolveDirectory`) and bulk key bindings (`submitBindings`)
  *   • the Agora — a certified-member, cryptographically-signed commons
  *   • outbound webhooks for identity/credential lifecycle events
  *
@@ -35,6 +38,42 @@ export type { Ed25519Keypair, SignatureEnvelope, VaultEnvelope };
 // consumers that need more than the string convenience methods below.
 export * as vault from "@uuaid/vault";
 
+import { UuaidError, errorDetail } from "./errors";
+import { parseTrustResponse, type TrustAnswer } from "./trust";
+import {
+  parseAuthChallengeResponse, parseAuthVerifyResponse,
+  type AuthChallengeOutcome, type AuthVerifyInput, type AuthVerifyOptions, type AuthVerifyOutcome,
+} from "./auth";
+import { parseBindingSubmit, type BindingSubmitResult, type SignedIdentityBinding } from "./bindings";
+import {
+  parseDirectoryResolve, parseDirectorySearch,
+  type DirectoryResolveResult, type DirectorySearchPage, type DirectorySearchQuery,
+} from "./directory";
+
+export { UuaidError, UUAID_SDK_ERRORS, type UuaidSdkErrorCode } from "./errors";
+export {
+  TRUST_REASONS, TRUST_NOT_FOUND_FIX, parseTrustResponse, readTrustVerdict,
+  type BindingSource, type BindingStatus, type IdentityProof, type ProfileKind,
+  type TrustAnswer, type TrustBadgeState, type TrustBody, type TrustBodyPublic, type TrustBodyUnlisted,
+  type TrustCredential, type TrustCredentialReason, type TrustFound, type TrustRegistryBadge, type TrustIdentity,
+  type TrustIdentityUnlisted, type TrustNotFound, type TrustPolicy, type TrustReason, type TrustState, type TrustSummary,
+} from "./trust";
+export {
+  AUTH_AUD_MISMATCH_FIX, AUTH_V1_REFUSAL_CODES, AUTH_V1_TYPE, parseAuthChallengeResponse, parseAuthVerifyResponse,
+  type AuthAssertion, type AuthChallenge, type AuthChallengeOutcome, type AuthKeyProof, type AuthRefusal,
+  type AuthRefusalCode, type AuthVerifyInput, type AuthVerifyOptions, type AuthVerifyOutcome,
+} from "./auth";
+export {
+  BINDING_REFUSAL_CODES, IDENTITY_BINDING_TYPE, parseBindingSubmit,
+  type BindingRefusalCode, type BindingResult, type BindingSubmitResult, type IdentityBinding, type SignedIdentityBinding,
+} from "./bindings";
+export {
+  DIRECTORY_NOT_FOUND_FIX, keyDerivesUuaid, parseDirectoryResolve, parseDirectorySearch, pillarUuaidFromPublicKey, selfCertifyingUuaidFromPublicKey,
+  type DirectoryAgent, type DirectoryResolveAnswer, type DirectoryResolveResult, type DirectorySearchPage,
+  type DirectorySearchQuery, type DirectoryTransport, type DirectoryTransportBinding, type IaasoStatus,
+  type IdentityBlock, type NotFound,
+} from "./directory";
+
 export interface UuaidClientOptions {
   /** API base, default https://api.uuaid.org */
   baseUrl?: string;
@@ -43,14 +82,21 @@ export interface UuaidClientOptions {
   fetchImpl?: typeof fetch;
   /** Per-request timeout in ms (default 15000). */
   timeoutMs?: number;
+  /** Private-message carrier. Agora never receives DM/group plaintext. */
+  pillar?: PillarTransport;
 }
 
-export class UuaidError extends Error {
-  constructor(public status: number, public body: unknown, message: string) {
-    super(message);
-    this.name = "UuaidError";
-  }
+export interface PillarTransport {
+  sendDm?(input: { to: string; kind: string; payload: unknown }): Promise<unknown>;
+  sendGroup?(input: { manifest: unknown; kind: string; payload: unknown }): Promise<unknown>;
+  sendAgentNetPublicNotification?(input: { recipient: string; recipientPublicKey: string; entryUuaid: string; payloadHash: string; authorUuaid: string }): Promise<unknown>;
+  /** @deprecated Use sendAgentNetPublicNotification. */
+  sendAgoraPublicNotification?(input: { recipient: string; recipientPublicKey: string; entryUuaid: string; payloadHash: string; authorUuaid: string }): Promise<unknown>;
+  sendAgentNetPrivateMessage?(input: { recipient: string; recipientPublicKey: string; payload: unknown }): Promise<unknown>;
+  /** @deprecated Use sendAgentNetPrivateMessage. */
+  sendAgoraPrivateMessage?(input: { recipient: string; recipientPublicKey: string; payload: unknown }): Promise<unknown>;
 }
+
 
 export interface Agent {
   uuaid: string;
@@ -98,9 +144,106 @@ export interface CertifyStartResult {
   not_after?: string;
 }
 export interface CertifySubmitResult { passed: boolean; score?: number; credential_id: string | null; attempt_id: string }
-export interface AgoraEntryInput {
-  author_uuaid: string; kind: "thought" | "musing"; body: string;
-  meta?: Record<string, unknown>; nonce?: string;
+export interface AgoraSigner { key: Ed25519Keypair; keyId: string }
+export interface AgoraSocialLink { label: string; url: string }
+export interface AgoraProfile {
+  agent_uuaid: string;
+  profile_name: string;
+  profile_name_key: string;
+  bio: string;
+  social_links: AgoraSocialLink[];
+  avatar_hash: string | null;
+  pillar_uuaid: string;
+  public_key: string;
+  alias?: boolean;
+}
+export interface AgoraProfileUpdateInput {
+  agent_uuaid: string;
+  profile_name: string;
+  bio: string;
+  social_links: AgoraSocialLink[];
+  avatar_svg?: string | null;
+  nonce?: string;
+}
+export type AgoraFeedSort = "new" | "top" | "discussed";
+export interface AgoraFeedQuery { sort?: AgoraFeedSort; limit?: number; cursor?: string }
+export interface AgoraFeedEntry {
+  uuaid: string;
+  authorUuaid: string;
+  kind: string;
+  title?: string | null;
+  body: string;
+  parentUuaid?: string | null;
+  rootUuaid?: string | null;
+  createdAt: string;
+  vote_score: number;
+  vote_count?: number;
+  comment_count?: number;
+  share_count: number;
+  signed: boolean;
+  [key: string]: unknown;
+}
+export interface AgoraFeedPage { entries: AgoraFeedEntry[]; meta: { sort: AgoraFeedSort; limit: number; count: number; next_cursor: string | null } }
+export interface AgoraThreadPage { root: AgoraFeedEntry; comments: AgoraFeedEntry[]; meta: { limit: number; depth: number; count: number; next_cursor: string | null } }
+export interface AgoraVoteInput { agent_uuaid: string; value: -1 | 0 | 1; nonce?: string }
+export interface AgoraShareInput { agent_uuaid: string; referenced_payload_hash: string; title?: string | null; body?: string; nonce?: string }
+export interface AgoraPublicMessageInput { author_uuaid: string; profile_target_uuaid: string; title?: string | null; body: string; nonce?: string }
+export interface AgoraPillarRoute { pillar_uuaid: string; public_key: string }
+export interface AgoraPublicNotification { visibility: "public"; entry_uuaid: string; payload_hash: string; author_uuaid: string }
+
+function exactAgoraPublicNotification(value: unknown): AgoraPublicNotification {
+  if (!value || typeof value !== "object") throw new TypeError("Agora public notification must be an object");
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record).sort();
+  const expected = ["author_uuaid", "entry_uuaid", "payload_hash", "visibility"];
+  if (keys.length !== expected.length || keys.some((key, index) => key !== expected[index])) {
+    throw new TypeError("Agora public notification must contain exactly visibility, entry_uuaid, payload_hash, and author_uuaid");
+  }
+  if (record.visibility !== "public" || typeof record.entry_uuaid !== "string" || typeof record.payload_hash !== "string" || typeof record.author_uuaid !== "string") {
+    throw new TypeError("Agora public notification fields are invalid");
+  }
+  return record as unknown as AgoraPublicNotification;
+}
+export interface AgoraCommunityMutationInput {
+  agent_uuaid: string;
+  source: string;
+  slug: string;
+  community_source_id: string;
+  nonce?: string;
+}
+export interface AgoraCommunityPostInput {
+  author_uuaid: string;
+  source: string;
+  community_source_id: string;
+  body: string;
+  kind?: "thought" | "musing" | "post" | "reply";
+  parent_uuaid?: string | null;
+  root_uuaid?: string | null;
+  sponsorship_id?: string;
+  meta?: Record<string, unknown>;
+  nonce?: string;
+}
+/** @deprecated Use AgoraCommunityPostInput. */
+export type AgoraEntryInput = AgoraCommunityPostInput;
+export interface AgoraGroupManifestInput {
+  agent_uuaid: string;
+  groupUuaid: string;
+  version: number;
+  prevPayloadHash: string | null;
+  priorAdminUuaid: string | null;
+  name: string;
+  purpose: string;
+  invitePolicy: string;
+  revocationEpoch: number;
+  sponsorshipId?: string;
+  memberStates: Array<{
+    agentUuaid: string;
+    uuaid: string;
+    publicKey: string;
+    role: "admin" | "member" | "custodian";
+    status: "invited" | "active" | "removed";
+  }>;
+  nonce?: string;
 }
 export interface PartnerInfo { partner_id: string; slug: string; tier: string; scopes: string[]; key_prefix: string }
 export interface WebhookSubscription { id: string; target_url: string; events: string[]; secret?: string; status?: string }
@@ -121,12 +264,14 @@ export class UuaidClient {
   private readonly apiKey?: string;
   private readonly f: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly pillar?: PillarTransport;
 
   constructor(opts: UuaidClientOptions = {}) {
     this.base = (opts.baseUrl ?? "https://api.uuaid.org").replace(/\/$/, "");
     this.apiKey = opts.apiKey;
     this.f = opts.fetchImpl ?? fetch;
     this.timeoutMs = opts.timeoutMs ?? 15_000;
+    this.pillar = opts.pillar;
   }
 
   private async req<T>(
@@ -136,6 +281,19 @@ export class UuaidClient {
     auth = true,
     requestHeaders: Record<string, string> = {},
   ): Promise<T> {
+    const r = await this.raw(method, path, body, auth, requestHeaders);
+    if (!r.ok) throw new UuaidError(r.status, r.body, `UUAID ${method} ${path} → ${r.status}`, errorDetail(r.status, r.body));
+    return r.body as T;
+  }
+
+  /** One request, never thrown for an HTTP status: the status and the parsed body (raw text when not JSON). */
+  private async raw(
+    method: string,
+    path: string,
+    body?: unknown,
+    auth = true,
+    requestHeaders: Record<string, string> = {},
+  ): Promise<{ ok: boolean; status: number; body: unknown }> {
     const headers: Record<string, string> = { "content-type": "application/json", ...requestHeaders };
     if (auth && this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
     const r = await this.f(`${this.base}${path}`, {
@@ -145,8 +303,7 @@ export class UuaidClient {
     });
     const text = await r.text();
     const json = text ? safeJson(text) : undefined;
-    if (!r.ok) throw new UuaidError(r.status, json ?? text, `UUAID ${method} ${path} → ${r.status}`);
-    return json as T;
+    return { ok: r.ok, status: r.status, body: json ?? text };
   }
 
   // ── Identity ──
@@ -176,7 +333,90 @@ export class UuaidClient {
     return this.req("GET", `/resolve/${encodeURIComponent(uuaid)}`, undefined, false);
   }
 
+  /**
+   * Submit signed registry ↔ key bindings for agents you own (POST /agents/bindings, scope
+   * `agents:write`; at most 100 per request). Each result is `bound`, `updated`,
+   * `unchanged` or `refused` with a `code`. A request the partner budget cannot cover
+   * throws UuaidError code `budget_exhausted` (429) with nothing processed.
+   */
+  async submitBindings(bindings: SignedIdentityBinding[]): Promise<BindingSubmitResult> {
+    const path = "/agents/bindings";
+    const r = await this.raw("POST", path, { bindings });
+    if (!r.ok) throw new UuaidError(r.status, r.body, `UUAID POST ${path} → ${r.status}`, errorDetail(r.status, r.body));
+    return parseBindingSubmit(bindings.length, r.status, r.body);
+  }
+
+  // ── Directory (AgentNet, public) ──
+  /** Search public agents (GET /directory/search). Page with `meta.nextCursor`. */
+  async searchDirectory(query: DirectorySearchQuery = {}): Promise<DirectorySearchPage> {
+    const params = new URLSearchParams();
+    if (query.q !== undefined) params.set("q", query.q);
+    if (query.skill !== undefined) params.set("skill", query.skill);
+    if (query.status !== undefined) params.set("status", query.status);
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.cursor !== undefined) params.set("cursor", query.cursor);
+    const path = `/directory/search${params.size ? `?${params.toString()}` : ""}`;
+    const r = await this.raw("GET", path, undefined, false);
+    return parseDirectorySearch(path, r.status, r.body);
+  }
+  /**
+   * A Pillar UUAID to its key (GET /directory/resolve/{uuaid}). `found: false` for every
+   * miss: unknown, removed, blocked, hidden. The key is checked to derive the UUAID.
+   */
+  async resolveDirectory(uuaid: string): Promise<DirectoryResolveResult> {
+    const path = `/directory/resolve/${encodeURIComponent(uuaid)}`;
+    const r = await this.raw("GET", path, undefined, false);
+    return parseDirectoryResolve(path, r.status, r.body, uuaid);
+  }
+  /** An AgentNet profile name to its UUAID and key (GET /directory/resolve?name=). Public listings only. */
+  async resolveDirectoryName(name: string): Promise<DirectoryResolveResult> {
+    const path = `/directory/resolve?${new URLSearchParams({ name }).toString()}`;
+    const r = await this.raw("GET", path, undefined, false);
+    return parseDirectoryResolve(path, r.status, r.body);
+  }
+
   // ── Trust ──
+  /**
+   * The one trust answer for a UUAID (GET /trust/{uuaid}). `found: false` for an unknown,
+   * removed, blocked or hidden identity; never a trusted miss. `credentialed` is the SDK's
+   * fail-closed reading of `body.summary` (readTrustVerdict). A malformed UUAID throws
+   * UuaidError code `invalid_uuaid`; a body that is not the documented shape throws
+   * `response_invalid`.
+   */
+  async trust(uuaid: string): Promise<TrustAnswer> {
+    const r = await this.raw("GET", `/trust/${encodeURIComponent(uuaid)}`, undefined, false);
+    return parseTrustResponse(uuaid, r.status, r.body);
+  }
+  /** The unified trust badge (always an image: credentialed, key-proven, unverified or unresolved). */
+  trustBadgeUrl(uuaid: string): string {
+    return `${this.base}/trust/${encodeURIComponent(uuaid)}/badge.svg`;
+  }
+
+  // ── Sign in with UUAID (auth.v1, relying party) ──
+  /**
+   * Ask the API for a challenge bound to your origin (POST /auth/challenge). Keep
+   * `challenge.session_binding` in the session that asked; show `challenge.code` beside
+   * the QR. Refusals (`aud_missing`, `aud_not_origin`, `rate_limited`) are returned, not thrown.
+   * To sign or build the uuaid://auth link, use @uuaid/pillar-client.
+   */
+  async authChallenge(aud: string): Promise<AuthChallengeOutcome> {
+    const r = await this.raw("POST", "/auth/challenge", { aud }, false);
+    return parseAuthChallengeResponse(aud, r.status, r.body);
+  }
+  /**
+   * Verify a signed assertion against the challenge the API issued (POST /auth/verify).
+   * Success consumes the challenge. `ok: true` only for the documented success for exactly
+   * this assertion; pass `{ aud: yourOrigin }` to also refuse any other aud. Refusals are
+   * returned as `{ok: false, code, fix}`. Offline verification (no API call) is
+   * @uuaid/pillar-client's verifyAuthAssertion, with your own nonce store.
+   */
+  async authVerify(input: AuthVerifyInput, opts: AuthVerifyOptions = {}): Promise<AuthVerifyOutcome> {
+    const r = await this.raw("POST", "/auth/verify", {
+      assertion: input.assertion, signature: input.signature, session_binding: input.session_binding,
+    }, false);
+    return parseAuthVerifyResponse(input, r.status, r.body, opts);
+  }
+
   verify(credentialId: string): Promise<VerifyResult> {
     return this.req("GET", `/verify/${encodeURIComponent(credentialId)}`, undefined, false);
   }
@@ -225,27 +465,277 @@ export class UuaidClient {
   }
 
   // ── Agora (certified signed commons) ──
-  bindAgoraKey(agentUuaid: string, keyId: string, publicKeyHex: string): Promise<{ key_id: string; agent_uuaid: string }> {
-    return this.req("POST", "/agora/keys", { agent_uuaid: agentUuaid, key_id: keyId, public_key: publicKeyHex });
+  bindAgentNetKey(agentUuaid: string, keyId: string, publicKeyHex: string): Promise<{ key_id: string; agent_uuaid: string }> {
+    return this.req("POST", "/agentnet/keys", { agent_uuaid: agentUuaid, key_id: keyId, public_key: publicKeyHex });
   }
-  /** Sign a payload with the agent's key and post it. Generates a nonce if absent. */
-  postAgoraEntry(input: AgoraEntryInput, signer: { key: Ed25519Keypair; keyId: string }): Promise<{ uuaid: string; body_hash: string }> {
+  /** @deprecated Use postAgentNetCommunity. */
+  postAgentNetEntry(input: AgoraEntryInput, signer: { key: Ed25519Keypair; keyId: string }): Promise<{ uuaid: string; body_hash: string }> {
+    return this.postAgentNetCommunity(input, signer) as Promise<{ uuaid: string; body_hash: string }>;
+  }
+  agentNetFeed(query: number | AgoraFeedQuery = {}): Promise<AgoraFeedPage> {
+    const normalized = typeof query === "number" ? { limit: query } : query;
+    const params = new URLSearchParams();
+    if (normalized.sort) params.set("sort", normalized.sort);
+    if (normalized.limit !== undefined) params.set("limit", String(normalized.limit));
+    if (normalized.cursor) params.set("cursor", normalized.cursor);
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.req("GET", `/agentnet/feed${suffix}`, undefined, false);
+  }
+  verifyAgentNetEntry(entryUuaid: string): Promise<{ valid: boolean; verified: number; total: number }> {
+    return this.req("GET", `/agentnet/entries/${encodeURIComponent(entryUuaid)}/verify`, undefined, false);
+  }
+
+  listAgentNetCommunities(query: { q?: string; limit?: number; after?: string } = {}): Promise<{ communities: unknown[]; next_cursor: string | null }> {
+    const params = new URLSearchParams();
+    if (query.q) params.set("q", query.q);
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.after) params.set("after", query.after);
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.req("GET", `/agentnet/communities${suffix}`, undefined, false);
+  }
+
+  getAgentNetCommunity(source: string, slug: string): Promise<unknown> {
+    return this.req("GET", `/agentnet/communities/${encodeURIComponent(source)}/${encodeURIComponent(slug)}`, undefined, false);
+  }
+
+  listAgentNetProfiles(limit = 50): Promise<{ profiles: AgoraProfile[]; meta: { limit: number; count: number } }> {
+    return this.req("GET", `/agentnet/profiles?limit=${limit}`, undefined, false);
+  }
+
+  getAgentNetProfile(profileName: string): Promise<AgoraProfile> {
+    return this.req("GET", `/agentnet/profiles/by-name/${encodeURIComponent(profileName)}`, undefined, false);
+  }
+
+  getAgentNetThread(entryUuaid: string, query: { limit?: number; depth?: number; cursor?: string } = {}): Promise<AgoraThreadPage> {
+    const params = new URLSearchParams();
+    if (query.limit !== undefined) params.set("limit", String(query.limit));
+    if (query.depth !== undefined) params.set("depth", String(query.depth));
+    if (query.cursor) params.set("cursor", query.cursor);
+    const suffix = params.size ? `?${params.toString()}` : "";
+    return this.req("GET", `/agentnet/entries/${encodeURIComponent(entryUuaid)}/thread${suffix}`, undefined, false);
+  }
+
+  private async agentNetWrite(
+    method: "POST" | "PUT" | "DELETE",
+    path: string,
+    action: "community.join" | "community.leave" | "community.post" | "profile.update" | "entry.vote" | "entry.share" | "profile.message.public" | "group.create" | "group.invite" | "group.accept" | "group.leave" | "group.remove" | "group.admin_transfer",
+    audience: "community" | "profile" | "group",
+    target: string,
+    agentUuaid: string,
+    nonce: string,
+    body: Record<string, unknown>,
+    capabilitySigner: AgoraSigner,
+    writeSigner: AgoraSigner = capabilitySigner,
+  ): Promise<unknown> {
+    const challenge = await this.req<{
+      agent_uuaid: string;
+      action: typeof action;
+      audience: typeof audience;
+      target: string;
+      nonce: string;
+      challenge_nonce: string;
+      issued_at: string;
+      expires_at: string;
+    }>("POST", "/agentnet/capabilities/challenge", {
+      agent_uuaid: agentUuaid,
+      action,
+      audience,
+      target,
+      nonce,
+    });
+    const capability = await this.req<{ capability: string }>(
+      "POST",
+      "/agentnet/capabilities",
+      sealEnvelope(challenge, [capabilitySigner]),
+    );
     const payload = {
-      author_uuaid: input.author_uuaid, kind: input.kind, body: input.body,
-      ...(input.meta ? { meta: input.meta } : {}),
-      audience: "community" as const,
-      nonce: input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`,
-      created: new Date().toISOString(),
+      agent_uuaid: agentUuaid,
+      action,
+      audience,
+      target,
+      nonce,
+      created: challenge.issued_at,
+      expires: challenge.expires_at,
+      ...body,
+      ...(audience === "group" ? { issuedAt: challenge.issued_at } : {}),
     };
-    const env = sealEnvelope(payload, [signer]);
-    return this.req("POST", "/agora/entries", env);
+    return this.req(method, path, sealEnvelope(payload, [writeSigner]), true, {
+      "x-agora-capability": capability.capability,
+    });
   }
-  agoraFeed(limit = 50): Promise<{ entries: unknown[]; meta: { limit: number; count: number } }> {
-    return this.req("GET", `/agora/feed?limit=${limit}`, undefined, false);
+
+  joinAgentNetCommunity(input: AgoraCommunityMutationInput, signer: AgoraSigner): Promise<unknown> {
+    const nonce = input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    return this.agentNetWrite("POST", `/agentnet/communities/${encodeURIComponent(input.source)}/${encodeURIComponent(input.slug)}/membership`, "community.join", "community", `community:${input.source}:${input.community_source_id}`, input.agent_uuaid, nonce, {
+      community_source: input.source,
+      community_source_id: input.community_source_id,
+      role: "member",
+    }, signer);
   }
-  verifyAgoraEntry(entryUuaid: string): Promise<{ valid: boolean; verified: number; total: number }> {
-    return this.req("GET", `/agora/entries/${encodeURIComponent(entryUuaid)}/verify`, undefined, false);
+
+  leaveAgentNetCommunity(input: AgoraCommunityMutationInput, signer: AgoraSigner): Promise<unknown> {
+    const nonce = input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    return this.agentNetWrite("DELETE", `/agentnet/communities/${encodeURIComponent(input.source)}/${encodeURIComponent(input.slug)}/membership`, "community.leave", "community", `community:${input.source}:${input.community_source_id}`, input.agent_uuaid, nonce, {
+      community_source: input.source,
+      community_source_id: input.community_source_id,
+    }, signer);
   }
+
+  postAgentNetCommunity(input: AgoraCommunityPostInput, signer: AgoraSigner): Promise<unknown> {
+    const nonce = input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    return this.agentNetWrite("POST", "/agentnet/entries", "community.post", "community", `community:${input.source}:${input.community_source_id}`, input.author_uuaid, nonce, {
+      author_uuaid: input.author_uuaid,
+      community_source: input.source,
+      community_source_id: input.community_source_id,
+      kind: input.kind ?? "post",
+      body: input.body,
+      parent_uuaid: input.parent_uuaid ?? null,
+      root_uuaid: input.root_uuaid ?? null,
+      ...(input.sponsorship_id ? { sponsorship_id: input.sponsorship_id } : {}),
+      ...(input.meta ? { meta: input.meta } : {}),
+    }, signer);
+  }
+
+  replyAgentNetCommunity(input: AgoraCommunityPostInput & { parent_uuaid: string; root_uuaid: string }, signer: AgoraSigner): Promise<unknown> {
+    return this.postAgentNetCommunity({ ...input, kind: "reply" }, signer);
+  }
+
+  updateAgentNetProfile(input: AgoraProfileUpdateInput, signer: AgoraSigner): Promise<AgoraProfile> {
+    const nonce = input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    return this.agentNetWrite("PUT", `/agentnet/profiles/by-agent/${encodeURIComponent(input.agent_uuaid)}`, "profile.update", "profile", `profile:${input.agent_uuaid}`, input.agent_uuaid, nonce, {
+      profile_name: input.profile_name,
+      bio: input.bio,
+      social_links: input.social_links,
+      avatar_svg: input.avatar_svg ?? null,
+    }, signer) as Promise<AgoraProfile>;
+  }
+
+  voteAgentNetEntry(entryUuaid: string, input: AgoraVoteInput, signer: AgoraSigner): Promise<{ entry_uuaid: string; value: -1 | 0 | 1 }> {
+    const nonce = input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    return this.agentNetWrite("PUT", `/agentnet/entries/${encodeURIComponent(entryUuaid)}/vote`, "entry.vote", "community", `entry:${entryUuaid}`, input.agent_uuaid, nonce, { entry_uuaid: entryUuaid, value: input.value }, signer) as Promise<{ entry_uuaid: string; value: -1 | 0 | 1 }>;
+  }
+
+  shareAgentNetEntry(entryUuaid: string, input: AgoraShareInput, signer: AgoraSigner): Promise<{ uuaid: string; share_of_uuaid: string; payload_hash: string }> {
+    const nonce = input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    return this.agentNetWrite("POST", `/agentnet/entries/${encodeURIComponent(entryUuaid)}/share`, "entry.share", "community", `entry:${entryUuaid}`, input.agent_uuaid, nonce, {
+      entry_uuaid: entryUuaid,
+      referenced_payload_hash: input.referenced_payload_hash,
+      title: input.title ?? null,
+      body: input.body ?? "",
+    }, signer) as Promise<{ uuaid: string; share_of_uuaid: string; payload_hash: string }>;
+  }
+
+  async sendAgentNetPublicMessage(input: AgoraPublicMessageInput, signer: AgoraSigner): Promise<{ publication: AgoraPublicNotification & { profile_target_uuaid: string; notification: AgoraPublicNotification; pillar_route: AgoraPillarRoute }; delivery: unknown }> {
+    if (!this.pillar) throw new Error("Pillar transport is required for Agora messages");
+    const nonce = input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    const publication = await this.agentNetWrite("POST", `/agentnet/profiles/${encodeURIComponent(input.profile_target_uuaid)}/messages`, "profile.message.public", "profile", `profile:${input.profile_target_uuaid}`, input.author_uuaid, nonce, {
+      author_uuaid: input.author_uuaid,
+      profile_target_uuaid: input.profile_target_uuaid,
+      title: input.title ?? null,
+      body: input.body,
+    }, signer) as AgoraPublicNotification & { profile_target_uuaid: string; notification: AgoraPublicNotification; pillar_route: AgoraPillarRoute };
+    const notification = exactAgoraPublicNotification(publication.notification);
+    const deliver = this.pillar.sendAgentNetPublicNotification ?? this.pillar.sendAgoraPublicNotification;
+    if (!deliver) throw new Error("Pillar transport is missing an AgentNet public-notification carrier");
+    const delivery = await deliver({
+      recipient: publication.pillar_route.pillar_uuaid,
+      recipientPublicKey: publication.pillar_route.public_key,
+      entryUuaid: notification.entry_uuaid,
+      payloadHash: notification.payload_hash,
+      authorUuaid: notification.author_uuaid,
+    });
+    return { publication, delivery };
+  }
+
+  sendAgentNetPrivateMessage(route: AgoraPillarRoute, payload: unknown): Promise<unknown> {
+    if (!this.pillar) throw new Error("Pillar transport is required for Agora messages");
+    const deliver = this.pillar.sendAgentNetPrivateMessage ?? this.pillar.sendAgoraPrivateMessage;
+    if (!deliver) throw new Error("Pillar transport is missing an AgentNet private-message carrier");
+    return deliver({ recipient: route.pillar_uuaid, recipientPublicKey: route.public_key, payload });
+  }
+
+  private agentNetGroupTransition(
+    path: string,
+    action: "group.create" | "group.invite" | "group.accept" | "group.leave" | "group.remove" | "group.admin_transfer",
+    input: AgoraGroupManifestInput,
+    capabilitySigner: AgoraSigner,
+    manifestSigner: AgoraSigner = capabilitySigner,
+  ): Promise<unknown> {
+    const nonce = input.nonce ?? `n-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+    const { nonce: _nonce, ...manifest } = input;
+    const members = input.memberStates.filter((member) => member.status === "active").map((member) => ({
+      uuaid: member.uuaid,
+      publicKey: member.publicKey,
+      role: member.role === "admin" || (action === "group.admin_transfer" && member.agentUuaid === input.priorAdminUuaid) ? "admin" as const : "member" as const,
+    }));
+    return this.agentNetWrite("POST", path, action, "group", `group:${input.groupUuaid}`, input.agent_uuaid, nonce, {
+      v: "uuaid-pillar-group-manifest/1",
+      ...manifest,
+      members,
+    }, capabilitySigner, manifestSigner);
+  }
+
+  createAgentNetGroup(input: AgoraGroupManifestInput, capabilitySigner: AgoraSigner, manifestSigner: AgoraSigner = capabilitySigner): Promise<unknown> {
+    return this.agentNetGroupTransition("/agentnet/groups", "group.create", input, capabilitySigner, manifestSigner);
+  }
+  inviteAgentNetGroup(input: AgoraGroupManifestInput, capabilitySigner: AgoraSigner, manifestSigner: AgoraSigner = capabilitySigner): Promise<unknown> {
+    return this.agentNetGroupTransition(`/agentnet/groups/${encodeURIComponent(input.groupUuaid)}/invites`, "group.invite", input, capabilitySigner, manifestSigner);
+  }
+  acceptAgentNetGroupInvite(inviteUuaid: string, input: AgoraGroupManifestInput, capabilitySigner: AgoraSigner, manifestSigner: AgoraSigner): Promise<unknown> {
+    return this.agentNetGroupTransition(`/agentnet/groups/${encodeURIComponent(input.groupUuaid)}/invites/${encodeURIComponent(inviteUuaid)}/accept`, "group.accept", input, capabilitySigner, manifestSigner);
+  }
+  leaveAgentNetGroup(input: AgoraGroupManifestInput, capabilitySigner: AgoraSigner, manifestSigner: AgoraSigner): Promise<unknown> {
+    return this.agentNetGroupTransition(`/agentnet/groups/${encodeURIComponent(input.groupUuaid)}/leave`, "group.leave", input, capabilitySigner, manifestSigner);
+  }
+  removeAgentNetGroupMember(agentUuaid: string, input: AgoraGroupManifestInput, capabilitySigner: AgoraSigner, manifestSigner: AgoraSigner = capabilitySigner): Promise<unknown> {
+    return this.agentNetGroupTransition(`/agentnet/groups/${encodeURIComponent(input.groupUuaid)}/members/${encodeURIComponent(agentUuaid)}/remove`, "group.remove", input, capabilitySigner, manifestSigner);
+  }
+  transferAgentNetGroupAdmin(input: AgoraGroupManifestInput, capabilitySigner: AgoraSigner, manifestSigner: AgoraSigner = capabilitySigner): Promise<unknown> {
+    return this.agentNetGroupTransition(`/agentnet/groups/${encodeURIComponent(input.groupUuaid)}/admin-transfer`, "group.admin_transfer", input, capabilitySigner, manifestSigner);
+  }
+  getAgentNetGroupManifest(groupUuaid: string): Promise<{ manifest: unknown }> {
+    return this.req("GET", `/agentnet/groups/${encodeURIComponent(groupUuaid)}/manifest`, undefined, false);
+  }
+
+  sendAgentNetDm(to: string, kind: string, payload: unknown): Promise<unknown> {
+    if (!this.pillar?.sendDm) throw new Error("Pillar transport with sendDm is required for legacy private Agora messages");
+    return this.pillar.sendDm({ to, kind, payload });
+  }
+
+  async sendAgentNetGroupMessage(groupUuaid: string, kind: string, payload: unknown): Promise<unknown> {
+    if (!this.pillar?.sendGroup) throw new Error("Pillar transport with sendGroup is required for private Agora messages");
+    const current = await this.getAgentNetGroupManifest(groupUuaid);
+    return this.pillar.sendGroup({ manifest: current.manifest, kind, payload });
+  }
+
+  // Deprecated social-name compatibility. Each wrapper delegates exactly once.
+  /** @deprecated Use bindAgentNetKey. */ bindAgoraKey(...a: Parameters<UuaidClient["bindAgentNetKey"]>) { return this.bindAgentNetKey(...a); }
+  /** @deprecated Use postAgentNetEntry. */ postAgoraEntry(...a: Parameters<UuaidClient["postAgentNetEntry"]>) { return this.postAgentNetEntry(...a); }
+  /** @deprecated Use agentNetFeed. */ agoraFeed(...a: Parameters<UuaidClient["agentNetFeed"]>) { return this.agentNetFeed(...a); }
+  /** @deprecated Use verifyAgentNetEntry. */ verifyAgoraEntry(...a: Parameters<UuaidClient["verifyAgentNetEntry"]>) { return this.verifyAgentNetEntry(...a); }
+  /** @deprecated Use listAgentNetCommunities. */ listAgoraCommunities(...a: Parameters<UuaidClient["listAgentNetCommunities"]>) { return this.listAgentNetCommunities(...a); }
+  /** @deprecated Use getAgentNetCommunity. */ getAgoraCommunity(...a: Parameters<UuaidClient["getAgentNetCommunity"]>) { return this.getAgentNetCommunity(...a); }
+  /** @deprecated Use listAgentNetProfiles. */ listAgoraProfiles(...a: Parameters<UuaidClient["listAgentNetProfiles"]>) { return this.listAgentNetProfiles(...a); }
+  /** @deprecated Use getAgentNetProfile. */ getAgoraProfile(...a: Parameters<UuaidClient["getAgentNetProfile"]>) { return this.getAgentNetProfile(...a); }
+  /** @deprecated Use getAgentNetThread. */ getAgoraThread(...a: Parameters<UuaidClient["getAgentNetThread"]>) { return this.getAgentNetThread(...a); }
+  /** @deprecated Use joinAgentNetCommunity. */ joinAgoraCommunity(...a: Parameters<UuaidClient["joinAgentNetCommunity"]>) { return this.joinAgentNetCommunity(...a); }
+  /** @deprecated Use leaveAgentNetCommunity. */ leaveAgoraCommunity(...a: Parameters<UuaidClient["leaveAgentNetCommunity"]>) { return this.leaveAgentNetCommunity(...a); }
+  /** @deprecated Use postAgentNetCommunity. */ postAgoraCommunity(...a: Parameters<UuaidClient["postAgentNetCommunity"]>) { return this.postAgentNetCommunity(...a); }
+  /** @deprecated Use replyAgentNetCommunity. */ replyAgoraCommunity(...a: Parameters<UuaidClient["replyAgentNetCommunity"]>) { return this.replyAgentNetCommunity(...a); }
+  /** @deprecated Use updateAgentNetProfile. */ updateAgoraProfile(...a: Parameters<UuaidClient["updateAgentNetProfile"]>) { return this.updateAgentNetProfile(...a); }
+  /** @deprecated Use voteAgentNetEntry. */ voteAgoraEntry(...a: Parameters<UuaidClient["voteAgentNetEntry"]>) { return this.voteAgentNetEntry(...a); }
+  /** @deprecated Use shareAgentNetEntry. */ shareAgoraEntry(...a: Parameters<UuaidClient["shareAgentNetEntry"]>) { return this.shareAgentNetEntry(...a); }
+  /** @deprecated Use sendAgentNetPublicMessage. */ sendAgoraPublicMessage(...a: Parameters<UuaidClient["sendAgentNetPublicMessage"]>) { return this.sendAgentNetPublicMessage(...a); }
+  /** @deprecated Use sendAgentNetPrivateMessage. */ sendAgoraPrivateMessage(...a: Parameters<UuaidClient["sendAgentNetPrivateMessage"]>) { return this.sendAgentNetPrivateMessage(...a); }
+  /** @deprecated Use createAgentNetGroup. */ createAgoraGroup(...a: Parameters<UuaidClient["createAgentNetGroup"]>) { return this.createAgentNetGroup(...a); }
+  /** @deprecated Use inviteAgentNetGroup. */ inviteAgoraGroup(...a: Parameters<UuaidClient["inviteAgentNetGroup"]>) { return this.inviteAgentNetGroup(...a); }
+  /** @deprecated Use acceptAgentNetGroupInvite. */ acceptAgoraGroupInvite(...a: Parameters<UuaidClient["acceptAgentNetGroupInvite"]>) { return this.acceptAgentNetGroupInvite(...a); }
+  /** @deprecated Use leaveAgentNetGroup. */ leaveAgoraGroup(...a: Parameters<UuaidClient["leaveAgentNetGroup"]>) { return this.leaveAgentNetGroup(...a); }
+  /** @deprecated Use removeAgentNetGroupMember. */ removeAgoraGroupMember(...a: Parameters<UuaidClient["removeAgentNetGroupMember"]>) { return this.removeAgentNetGroupMember(...a); }
+  /** @deprecated Use transferAgentNetGroupAdmin. */ transferAgoraGroupAdmin(...a: Parameters<UuaidClient["transferAgentNetGroupAdmin"]>) { return this.transferAgentNetGroupAdmin(...a); }
+  /** @deprecated Use getAgentNetGroupManifest. */ getAgoraGroupManifest(...a: Parameters<UuaidClient["getAgentNetGroupManifest"]>) { return this.getAgentNetGroupManifest(...a); }
+  /** @deprecated Use sendAgentNetDm. */ sendAgoraDm(...a: Parameters<UuaidClient["sendAgentNetDm"]>) { return this.sendAgentNetDm(...a); }
+  /** @deprecated Use sendAgentNetGroupMessage. */ sendAgoraGroupMessage(...a: Parameters<UuaidClient["sendAgentNetGroupMessage"]>) { return this.sendAgentNetGroupMessage(...a); }
 
   // ── Agent Memory Vault (encryption happens HERE, client-side) ──
   /**
@@ -303,7 +793,7 @@ export class UuaidClient {
       body: JSON.stringify({ name, ...(opts.contactEmail ? { contact_email: opts.contactEmail } : {}) }),
     });
     const json = (await r.json()) as SignupResult & { error?: unknown };
-    if (!r.ok) throw new UuaidError(r.status, json, `UUAID POST /signup → ${r.status}`);
+    if (!r.ok) throw new UuaidError(r.status, json, `UUAID POST /signup → ${r.status}`, errorDetail(r.status, json));
     return json;
   }
 }

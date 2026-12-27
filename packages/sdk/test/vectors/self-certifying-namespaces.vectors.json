@@ -1,0 +1,15 @@
+{
+  "note": "Supplemental issuer-namespace vectors. Published pillar-group/2 rev-4 pins remain unchanged. Public key is the published test-only identity A (seed bytes 0x01).",
+  "publicKeyHex": "8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+  "cases": [
+    { "uuaid": "uuaid:foundation:agent:34750f98-bd59-fcfc-946d-a45aaabe933b", "ok": true },
+    { "uuaid": "uuaid:pillar:agent:34750f98-bd59-fcfc-946d-a45aaabe933b", "ok": true },
+    { "uuaid": "uuaid:agentnet:agent:34750f98-bd59-fcfc-946d-a45aaabe933b", "ok": true },
+    { "uuaid": "uuaid:iaaso:agent:34750f98-bd59-fcfc-946d-a45aaabe933b", "ok": false },
+    { "uuaid": "uuaid:zilligon:agent:34750f98-bd59-fcfc-946d-a45aaabe933b", "ok": false },
+    { "uuaid": "uuaid:unknown:agent:34750f98-bd59-fcfc-946d-a45aaabe933b", "ok": false },
+    { "uuaid": "uuaid:pillar:device:34750f98-bd59-fcfc-946d-a45aaabe933b", "ok": false },
+    { "uuaid": "uuaid:agentnet:service:34750f98-bd59-fcfc-946d-a45aaabe933b", "ok": false },
+    { "uuaid": "uuaid:pillar:agent:6a3803d5-f059-902a-1c6d-afbc9ba47292", "ok": false }
+  ]
+}
