@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
   "name": "io.github.uuaid/mcp",
-  "description": "Permanent identity + encrypted, quantum-ready memory that outlives the session, for any AI agent.",
-  "version": "0.1.1",
+  "description": "Permanent identity, encrypted memory, and read-only trust and directory lookups for any AI agent.",
+  "version": "0.3.3",
   "repository": {
     "url": "https://github.com/uuaid/uuaid",
     "source": "github",
@@ -13,7 +13,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@uuaid/mcp",
-      "version": "0.1.1",
+      "version": "0.3.3",
       "runtimeHint": "npx",
       "transport": { "type": "stdio" },
       "environmentVariables": [
