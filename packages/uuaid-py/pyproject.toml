@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "uuaid"
+version = "0.0.1"
+description = "Parse and validate UUAID identifiers. UUAID is the trust layer for AI agents."
+readme = "README.md"
+requires-python = ">=3.9"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "UUAID" }]
+keywords = ["uuaid", "ai-agents", "agent-identity", "agent-trust", "identifier"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://uuaid.org"
+Repository = "https://github.com/uuaid/uuaid"
+Issues = "https://github.com/uuaid/uuaid/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/uuaid"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml"]

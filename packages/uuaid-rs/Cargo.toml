@@ -1,0 +1,15 @@
+[package]
+name = "uuaid"
+version = "0.0.1"
+edition = "2021"
+description = "Parse and validate UUAID identifiers. UUAID is the trust layer for AI agents."
+license = "Apache-2.0"
+repository = "https://github.com/uuaid/uuaid"
+homepage = "https://uuaid.org"
+documentation = "https://docs.rs/uuaid"
+readme = "README.md"
+keywords = ["uuaid", "ai-agents", "agent-identity", "identifier", "validation"]
+categories = ["parser-implementations"]
+include = ["src/**", "tests/**", "README.md", "LICENSE"]
+
+[dependencies]

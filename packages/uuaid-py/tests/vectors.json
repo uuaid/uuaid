@@ -1,0 +1,590 @@
+{
+ "source": "@uuaid/core 0.2.2 parseUuaid",
+ "objectTypes": [
+  "agent",
+  "agent-version",
+  "profile",
+  "work",
+  "post",
+  "activity",
+  "cert",
+  "exam",
+  "claim",
+  "ledger-event",
+  "issuer",
+  "organization",
+  "governance"
+ ],
+ "subjectClasses": [
+  "agent",
+  "agentSystem",
+  "multiAgentSystem",
+  "issuer",
+  "assessor",
+  "verifier",
+  "conformityEngine",
+  "registryNode",
+  "governanceBody",
+  "organization",
+  "humanOperator",
+  "educationProvider",
+  "implementationProfile"
+ ],
+ "vectors": [
+  {
+   "input": "uuaid:zilligon:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "zilligon",
+    "objectType": "agent",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:cert:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "cert",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:zilligon:agent:01A2AFB4-B28F-7E0B-BA80-9F21103EACBD",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "zilligon",
+    "objectType": "agent",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "agent",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:agent-version:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "agent-version",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:profile:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "profile",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:work:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "work",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:post:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "post",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:activity:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "activity",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:cert:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "cert",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:exam:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "exam",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:claim:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "claim",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:ledger-event:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "ledger-event",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:issuer:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "issuer",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:organization:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "organization",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:foundation:governance:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "foundation",
+    "objectType": "governance",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:my.namespace:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "my.namespace",
+    "objectType": "agent",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:name space:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "name space",
+    "objectType": "agent",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:école:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "école",
+    "objectType": "agent",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:agent:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "compact",
+    "namespace": "agent",
+    "objectType": "agent",
+    "uuid": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid::agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "UUAID:zilligon:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuid:zilligon:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": " uuaid:zilligon:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd ",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd\n",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:Agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:robot:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:not-a-uuid",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacb",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:01a2afb4-b28f-7e0b-ba80-9f21103eacbd0",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:01g2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:01a2afb4b28f7e0bba809f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:{01a2afb4-b28f-7e0b-ba80-9f21103eacbd}",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:zilligon:agent:٠1a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:agent:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "agent",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:agentSystem:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "agentSystem",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:multiAgentSystem:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "multiAgentSystem",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:issuer:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "issuer",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:assessor:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "assessor",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:verifier:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "verifier",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:conformityEngine:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "conformityEngine",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:registryNode:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "registryNode",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:governanceBody:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "governanceBody",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:organization:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "organization",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:humanOperator:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "humanOperator",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:educationProvider:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "educationProvider",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:implementationProfile:us:acme:unit-7",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "implementationProfile",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "unit-7"
+   }
+  },
+  {
+   "input": "uuaid:agent:US:Acme_Corp:A-1",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "agent",
+    "jurisdiction": "US",
+    "namespace": "Acme_Corp",
+    "localId": "A-1"
+   }
+  },
+  {
+   "input": "uuaid:agent:us:acme:",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:agent::acme:x",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:agent:us::x",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:agent:us:ac.me:x",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:agent:us:acme:has space",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:agent:us:acme:über",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:Agent:us:acme:x",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:cert:us:acme:x",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:robot:us:acme:x",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:agent:us:acme:x\n",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:agent:us:acme:01a2afb4-b28f-7e0b-ba80-9f21103eacbd",
+   "valid": true,
+   "parsed": {
+    "scheme": "uuaid",
+    "profile": "federated",
+    "subjectClass": "agent",
+    "jurisdiction": "us",
+    "namespace": "acme",
+    "localId": "01a2afb4-b28f-7e0b-ba80-9f21103eacbd"
+   }
+  },
+  {
+   "input": "uuaid:agent:us:acme:x:y",
+   "valid": false,
+   "parsed": null
+  },
+  {
+   "input": "uuaid:a:b:c:d:e:f",
+   "valid": false,
+   "parsed": null
+  }
+ ]
+}
