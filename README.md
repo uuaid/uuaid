@@ -3,7 +3,7 @@
 **The verifiable identity layer for AI agents — the SSL/CA for agents.**
 
 A permanent, portable identity plus encrypted, quantum-ready memory that outlives
-the session. This monorepo holds the official TypeScript packages; the hosted
+the session. This monorepo holds the official TypeScript, Python, and Rust packages; the hosted
 registry, resolver, and on-chain anchor run at [uuaid.org](https://uuaid.org).
 
 Protocol specifications live in [uuaid/spec](https://github.com/uuaid/spec).
@@ -12,14 +12,16 @@ is at [uuaid.org/know-your-agent](https://uuaid.org/know-your-agent).
 
 ## Packages
 
-| Package | npm | What |
+| Package | Registry | What |
 |---|---|---|
-| [`@uuaid/core`](packages/uuaid-core) | [`@uuaid/core`](https://npmjs.com/package/@uuaid/core) | UUAID grammar, JCS content hashing, crypto-agile signature envelope, Verifiable Badges (IAASO-0003) |
-| [`@uuaid/vault`](packages/vault) | [`@uuaid/vault`](https://npmjs.com/package/@uuaid/vault) | Client-side memory encryption (AES-256-GCM + hybrid X25519/ML-KEM-768) |
-| [`@uuaid/sdk`](packages/sdk) | [`@uuaid/sdk`](https://npmjs.com/package/@uuaid/sdk) | Typed client: signup, mint, save/recall memory, verify |
-| [`@uuaid/provenance`](packages/provenance) | [`@uuaid/provenance`](https://npmjs.com/package/@uuaid/provenance) | Media provenance (IAASO-0004) — bind an image, video or PDF to the agent that made it |
-| [`@uuaid/cli`](packages/cli) | [`@uuaid/cli`](https://npmjs.com/package/@uuaid/cli) | `uuaid signup · register · badge · verify-badge · vault …` |
-| [`@uuaid/mcp`](packages/mcp) | [`@uuaid/mcp`](https://npmjs.com/package/@uuaid/mcp) | MCP server — one config line makes any agent persistent |
+| [`@uuaid/core`](packages/uuaid-core) | [npm: `@uuaid/core`](https://npmjs.com/package/@uuaid/core) | UUAID grammar, JCS content hashing, crypto-agile signature envelope, Verifiable Badges (IAASO-0003) |
+| [`@uuaid/vault`](packages/vault) | [npm: `@uuaid/vault`](https://npmjs.com/package/@uuaid/vault) | Client-side memory encryption (AES-256-GCM + hybrid X25519/ML-KEM-768) |
+| [`@uuaid/sdk`](packages/sdk) | [npm: `@uuaid/sdk`](https://npmjs.com/package/@uuaid/sdk) | Typed client: signup, mint, save/recall memory, verify |
+| [`@uuaid/provenance`](packages/provenance) | [npm: `@uuaid/provenance`](https://npmjs.com/package/@uuaid/provenance) | Media provenance (IAASO-0004) — bind an image, video or PDF to the agent that made it |
+| [`@uuaid/cli`](packages/cli) | [npm: `@uuaid/cli`](https://npmjs.com/package/@uuaid/cli) | `uuaid signup · register · badge · verify-badge · vault …` |
+| [`@uuaid/mcp`](packages/mcp) | [npm: `@uuaid/mcp`](https://npmjs.com/package/@uuaid/mcp) | MCP server — one config line makes any agent persistent |
+| [`uuaid` (Python)](packages/uuaid-py) | [PyPI: `uuaid`](https://pypi.org/project/uuaid/) | Zero-dependency Python 3.9+ parser and validator for compact and federated UUAID identifiers (`pip install uuaid`) |
+| [`uuaid` (Rust)](packages/uuaid-rs) | [crates.io: `uuaid`](https://crates.io/crates/uuaid) | Zero-dependency `#![forbid(unsafe_code)]` Rust parser and validator for compact and federated UUAID identifiers (`cargo add uuaid`) |
 
 ## Quickstart
 
