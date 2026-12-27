@@ -25,7 +25,7 @@
  */
 
 import {
-  generateEd25519, sealEnvelope, type Ed25519Keypair, type SignatureEnvelope,
+  canonicalize, generateEd25519, sealEnvelope, type Ed25519Keypair, type SignatureEnvelope,
 } from "@uuaid/core";
 import {
   encryptItem, decryptItemText, generateVaultKey,
@@ -39,6 +39,35 @@ export type { Ed25519Keypair, SignatureEnvelope, VaultEnvelope };
 export * as vault from "@uuaid/vault";
 
 import { UuaidError, errorDetail } from "./errors";
+
+/** G1 key-bind challenge (apps/api/src/agora-key-bind.ts). */
+export const KEY_BIND_CTX = "uuaid-agora/key-bind/1";
+const KEY_BIND_FIELDS = ["ctx", "aud", "agent_uuaid", "key_id", "public_key", "server_nonce", "exp"] as const;
+type KeyBindChallenge = Record<(typeof KEY_BIND_FIELDS)[number], string>;
+
+/**
+ * Refuse any challenge that is not exactly a key-bind statement for this request, so a
+ * misbehaving server can never obtain this key's signature over anything else.
+ */
+export function checkKeyBindChallenge(
+  raw: Record<string, unknown> | undefined,
+  expected: { audience: string; agentUuaid: string; keyId: string; publicKeyHex: string; now?: number },
+): KeyBindChallenge {
+  const fail = (why: string): never => { throw new UuaidError(0, null, `key-bind challenge refused: ${why}`, { code: "key_bind_challenge_refused" }); };
+  if (!raw || typeof raw !== "object") fail("missing");
+  const keys = Object.keys(raw!).sort();
+  if (keys.length !== KEY_BIND_FIELDS.length || [...KEY_BIND_FIELDS].sort().some((k, i) => keys[i] !== k)) fail("unexpected fields");
+  for (const k of KEY_BIND_FIELDS) if (typeof raw![k] !== "string") fail(`${k} is not a string`);
+  const c = raw as KeyBindChallenge;
+  if (c.ctx !== KEY_BIND_CTX) fail("wrong ctx");
+  if (c.aud !== expected.audience) fail("wrong aud");
+  if (c.agent_uuaid !== expected.agentUuaid || c.key_id !== expected.keyId || c.public_key !== expected.publicKeyHex.toLowerCase()) fail("names a different agent, key_id or key");
+  if (!/^[0-9a-f]{64}$/.test(c.server_nonce)) fail("bad server_nonce");
+  const exp = Date.parse(c.exp);
+  const now = expected.now ?? Date.now();
+  if (!Number.isFinite(exp) || exp <= now || exp - now > 150_000) fail("expired or too long-lived");
+  return c;
+}
 import { parseTrustResponse, type TrustAnswer } from "./trust";
 import {
   parseAuthChallengeResponse, parseAuthVerifyResponse,
@@ -465,8 +494,33 @@ export class UuaidClient {
   }
 
   // ── Agora (certified signed commons) ──
-  bindAgentNetKey(agentUuaid: string, keyId: string, publicKeyHex: string): Promise<{ key_id: string; agent_uuaid: string }> {
-    return this.req("POST", "/agentnet/keys", { agent_uuaid: agentUuaid, key_id: keyId, public_key: publicKeyHex });
+  /**
+   * Bind a signing key to an agent you own. The key must prove possession (G1): the registry
+   * issues a challenge, this method checks it and rebuilds the exact bytes, and `sign` signs
+   * them with the key's private half, which never leaves your process. Returns 201's body, or
+   * `{ already: true }` when this key_id already names this key.
+   *
+   *   import { signBytes } from "@uuaid/pillar-client";
+   *   await client.bindAgentNetKey(agent, "k1", publicKeyHex, (msg) => signBytes(seedHex, msg));
+   *
+   * `sign` is only ever called with a key-bind message for this agent, key_id and key.
+   */
+  async bindAgentNetKey(
+    agentUuaid: string, keyId: string, publicKeyHex: string,
+    sign: (message: Uint8Array) => string | Promise<string>,
+    opts: { audience?: string } = {},
+  ): Promise<{ key_id: string; agent_uuaid: string; already?: true }> {
+    const request = { agent_uuaid: agentUuaid, key_id: keyId, public_key: publicKeyHex };
+    const issued = await this.req<{ challenge: Record<string, unknown> }>("POST", "/agentnet/keys/challenge", request);
+    const challenge = checkKeyBindChallenge(issued.challenge, {
+      audience: opts.audience ?? new URL(this.base).origin, agentUuaid, keyId, publicKeyHex,
+    });
+    const signature = await sign(new TextEncoder().encode(`${KEY_BIND_CTX}\n${canonicalize(challenge)}`));
+    return this.req("POST", "/agentnet/keys", { ...request, proof: { server_nonce: challenge.server_nonce, signature } });
+  }
+  /** Retire a key you own. The registry keeps it as revoked, so it can never be bound again. */
+  revokeAgentNetKey(keyId: string): Promise<{ key_id: string; agent_uuaid: string; status: "revoked"; already?: true }> {
+    return this.req("POST", `/agentnet/keys/${encodeURIComponent(keyId)}/revoke`, {});
   }
   /** @deprecated Use postAgentNetCommunity. */
   postAgentNetEntry(input: AgoraEntryInput, signer: { key: Ed25519Keypair; keyId: string }): Promise<{ uuaid: string; body_hash: string }> {
