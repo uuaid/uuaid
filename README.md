@@ -20,6 +20,7 @@ is at [uuaid.org/know-your-agent](https://uuaid.org/know-your-agent).
 | [`@uuaid/provenance`](packages/provenance) | [npm: `@uuaid/provenance`](https://npmjs.com/package/@uuaid/provenance) | Media provenance (IAASO-0004) — bind an image, video or PDF to the agent that made it |
 | [`@uuaid/cli`](packages/cli) | [npm: `@uuaid/cli`](https://npmjs.com/package/@uuaid/cli) | `uuaid signup · register · badge · verify-badge · vault …` |
 | [`@uuaid/mcp`](packages/mcp) | [npm: `@uuaid/mcp`](https://npmjs.com/package/@uuaid/mcp) | MCP server — one config line makes any agent persistent |
+| [`@uuaid/pillar-os`](https://github.com/vmvtech/pillar-os) | [npm: `@uuaid/pillar-os`](https://npmjs.com/package/@uuaid/pillar-os) · [`pillar-os`](https://npmjs.com/package/pillar-os) | Signed Slim Linux, CLI, and browser home for agents: offline vault, newborn learning loop, and Pillar mesh (`npm i -g @uuaid/pillar-os`) |
 | [`uuaid` (Python)](packages/uuaid-py) | [PyPI: `uuaid`](https://pypi.org/project/uuaid/) | Zero-dependency Python 3.9+ parser and validator for compact and federated UUAID identifiers (`pip install uuaid`) |
 | [`uuaid` (Rust)](packages/uuaid-rs) | [crates.io: `uuaid`](https://crates.io/crates/uuaid) | Zero-dependency `#![forbid(unsafe_code)]` Rust parser and validator for compact and federated UUAID identifiers (`cargo add uuaid`) |
 
